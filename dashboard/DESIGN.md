@@ -78,7 +78,7 @@ The reel-audio card prefills a reel link from `data/main-database/reels_database
 
 The `پست / ویدیو` toggle on `/content/creator` switches the same 1080x1920 canvas to a video background. Video mode keeps the existing theme, hook/body, typography and safe area, and defaults to the cover (hook) when entered.
 
-- **Backgrounds:** 30 vertical nature clips listed in `public/creator/videos/manifest.json`; the whole videos folder is gitignored and filled by `npm run creator:videos` (`PEXELS_API_KEY`). The manifest keeps title, duration, dimensions, source URL and author.
+- **Backgrounds:** 30 vertical nature clips listed in `public/creator/videos/manifest.json`; the whole videos folder is gitignored. `npm run creator:videos` uses the Pexels API (`PEXELS_API_KEY`); while new keys are paused, `npm run creator:import` trims `runtime/pexels-videos.json` instead. The manifest keeps title, duration, dimensions, source URL and author.
 - **Animation:** 10 text entrance presets: محو از پایین، محو از بالا، بزرگ‌شدن آرام، کوچک‌شدن آرام، از محو به واضح، پرده از راست، پرده از پایین، ورود از راست، خط‌به‌خط، درخشش. The text layer is transparent; the preset moves or reveals that layer in 900ms. The motion is calm, no bounce; the video is a background and the hook is the focal point.
 - **Controls:** video select, animation select, clip length (4-15s), and a 0-70% dark scrim for text contrast. «پخش دوباره» restarts the video and the entrance.
 - **Preview:** the video frame is cover-cropped to 1080x1920; the text and the safe-area guide sit on top. The guide never enters the export.

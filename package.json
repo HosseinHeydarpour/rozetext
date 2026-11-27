@@ -21,6 +21,7 @@
     "reels:content": "node scripts/update-reels-content.mjs",
     "plan:content": "node scripts/plan-content.mjs",
     "creator:videos": "node scripts/download-creator-videos.mjs",
+    "creator:import": "node scripts/import-pexels-videos.mjs",
     "direct:admin": "node scripts/direct-admin.mjs",
     "dashboard:collect": "node scripts/dashboard-data.mjs",
     "dashboard:data": "node scripts/build-dashboard-data.mjs",

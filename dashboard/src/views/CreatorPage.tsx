@@ -569,19 +569,23 @@ export default function CreatorPage() {
                 <Stack spacing={2}>
                   {videos.length === 0 ? (
                     <Alert severity="info">
-                      هنوز ویدیویی دانلود نشده.{' '}
+                      هنوز ویدیویی دانلود نشده. مسیر سایت:{' '}
+                      <Box component="span" dir="ltr" sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        runtime/pexels-videos.json
+                      </Box>{' '}
+                      را آماده کن و{' '}
+                      <Box component="span" dir="ltr" sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        npm run creator:import
+                      </Box>{' '}
+                      را بزن. اگر{' '}
                       <Box component="span" dir="ltr" sx={{ fontFamily: 'monospace', fontSize: 12 }}>
                         PEXELS_API_KEY
                       </Box>{' '}
-                      را در{' '}
-                      <Box component="span" dir="ltr" sx={{ fontFamily: 'monospace', fontSize: 12 }}>
-                        .env
-                      </Box>{' '}
-                      بگذار و{' '}
+                      داری،{' '}
                       <Box component="span" dir="ltr" sx={{ fontFamily: 'monospace', fontSize: 12 }}>
                         npm run creator:videos
                       </Box>{' '}
-                      را اجرا کن.
+                      هم هست.
                     </Alert>
                   ) : null}
 
@@ -594,7 +598,7 @@ export default function CreatorPage() {
                   </TextField>
                   {selectedVideo ? (
                     <Typography variant="caption" color="text.secondary">
-                      {selectedVideo.title} · منبع: Pexels{selectedVideo.author ? ` · ${selectedVideo.author}` : ''}
+                      {selectedVideo.title} · منبع: Pexels{selectedVideo.author && selectedVideo.author !== 'Pexels' ? ` · ${selectedVideo.author}` : ''}
                     </Typography>
                   ) : null}
 

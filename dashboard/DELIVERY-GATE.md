@@ -85,9 +85,9 @@ Measured in the running app and compared to the Figma node data (`1:4641` dashbo
 
 ## Creator video mode (2026-11-27)
 
-- Preview PASS: a temporary 1080x1920 MP4 was selected; the canvas drew it with the hook and the safe-area guide at the expected size.
+- Preview PASS: the first imported forest clip (1080x1920, 10.4 s) drew with the hook and the safe-area guide at the expected size.
 - Animations PASS: the select listed all 10 presets; «خط‌به‌خط» was selected and used in the preview and export.
 - MP4 export PASS: headless Chrome produced a 7.97 s H.264 file, 1080x1920, 7.7 MB; a frame at 3 s showed the text baked in and no safe-area guide.
 - Mobile PASS: 390 px, card 358 px, preview 310 px, no horizontal overflow; controls stack at full width.
 - Dark scheme PASS: the creator's dark theme rendered the card; light uses the same MUI card, field and slider tokens.
-- Stock clips not run: `PEXELS_API_KEY` is absent, so the manifest is empty and the page shows the setup empty state. `npm run creator:videos` fills 30 after the key is added.
+- Stock clips PASS: 30 Pexels nature clips imported from the public site (new API keys are paused), all 1080x1920 H.264, 4.9-15 s, 318 MB total; the manifest lists them locally. `npm run creator:import` is the current route; `npm run creator:videos` remains for if the API key issuance resumes.
