@@ -101,7 +101,9 @@ API، همه زیر `dashboard/app/api`:
 | `GET /api/plan` | یک پلن روزانه |
 | `POST /api/plans` | ساخت پلن با `scripts/plan-content.mjs` |
 | `POST /api/clip` | ساخت کلیپ از صدا و کاور |
-| `GET /api/telegram`, `POST /api/telegram/send` | وضعیت ربات/گروه‌ها و ارسال |
+| `GET /api/telegram`, `POST /api/telegram/send` | وضعیت ربات/گروه‌ها و ارسال به گروه |
+| `GET, POST /api/telegram/bot` | وضعیت پروسهٔ ربات، روشن و خاموش کردن |
+| `POST /api/telegram/test` | پیام تست به چت مجاز |
 
 داشبورد نسبت به پوشهٔ خودش `../data` را می‌خواند؛ پس `next dev` و `next start` باید از `dashboard/` اجرا شوند (دستورهای ریشه همین کار را می‌کنند). دادهٔ صفحه‌ها از `src/data/snapshot.json` می‌آید که با `npm run dashboard:data` از `data/exports` ساخته می‌شود.
 
@@ -134,7 +136,9 @@ API، همه زیر `dashboard/app/api`:
 
 ## ربات تلگرام
 
-- یک پروسه Node، بدون dependency: `npm run bot`.
+- یک پروسه Node، بدون dependency: `npm run bot`. روشن و خاموش کردنش از صفحهٔ تلگرام داشبورد است (`/api/telegram/bot`).
+- PID در `runtime/telegram-bot.json` و لاگ در `runtime/telegram-bot.log` است. خاموش کردن، پروسهٔ مینی‌اپ و تونل را هم می‌بندد.
+- «ارسال پیام تست» با توکن ربات به `TELEGRAM_ALLOWED_CHAT_ID` پیام می‌فرستد (`/api/telegram/test`).
 - هر اسکیل یک دکمه است؛ دکمه فقط اسکیل را انتخاب می‌کند، پیام بعدی با آن اسکیل اجرا می‌شود.
 - اجرا با `opencode-cli run --session <id> --auto --format json` در ریشهٔ ریپو؛ سشن همان سشن دسکتاپ است.
 - فقط یک chat id مجاز است (`TELEGRAM_ALLOWED_CHAT_ID`). خالی باشد، ربات id را چاپ می‌کند و اجرا نمی‌کند.
@@ -177,7 +181,7 @@ API، همه زیر `dashboard/app/api`:
 | آنالایزر ریل‌ها | انجام‌شده | 515 ریل در حساب Default |
 | بنچمارک، شکار محتوا، پلنر | انجام‌شده | 169 اکانت بنچمارک؛ آخرین پلن 2026-11-14 |
 | صفحهٔ زمان‌بندی و کریتیو | انجام‌شده | |
-| تنظیمات و ارسال تلگرام | انجام‌شده | |
+| تنظیمات و ارسال تلگرام | انجام‌شده | شامل روشن/خاموش ربات و پیام تست |
 | دو مسیر مرورگری (script/browse) | انجام‌شده | انتخابگر تب‌های general/requests هنوز در اجرای واقعی آزمایش نشده |
 | سایت عمومی مدیاکیت | ساخته نشده | |
 | ویرایش مدیاکیت و آمار دستی | ساخته نشده | |

@@ -64,3 +64,11 @@ Measured in the running app and compared to the Figma node data (`1:4641` dashbo
 - R-29 PASS: green primary, blue info, grey neutrals; purple is not used in charts.
 
 **Gate status: PASS.** The active-hours card reads `snapshot.activeTimes` from the fixed per-day export.
+
+## Telegram bot controls (2026-11-27)
+
+- Start/stop PASS: `/api/telegram/bot` writes the PID to `runtime/telegram-bot.json`; the chip turned «روشن» and «خاموش» and the buttons swapped state.
+- Test message PASS: `/api/telegram/test` returned message ids 63 and 64, and the page showed the delivery notice for the owner chat.
+- Mobile PASS: 390 px, no horizontal overflow; the three control buttons are 44 px and full width.
+- Dark scheme PASS: the card uses the theme tokens; no broken contrast in the dark screenshot.
+- Console PASS: no console errors on `/settings/telegram` after reload.

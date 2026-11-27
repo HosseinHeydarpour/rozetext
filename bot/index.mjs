@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { serve, tunnel } from './miniapp.mjs'
@@ -14,6 +14,51 @@ if (!TOKEN) {
   console.error('TELEGRAM_BOT_TOKEN نیست. در .env اضافه‌اش کن.')
   process.exit(1)
 }
+
+const BOT_STATE = path.join(ROOT, 'runtime', 'telegram-bot.json')
+const BOT_STARTED_AT = new Date().toISOString()
+
+function saveBotState() {
+  fs.mkdirSync(path.dirname(BOT_STATE), { recursive: true })
+  const tmp = `${BOT_STATE}.tmp`
+  fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, started_at: BOT_STARTED_AT }, null, 2))
+  fs.renameSync(tmp, BOT_STATE)
+}
+
+function clearBotState() {
+  try {
+    const state = JSON.parse(fs.readFileSync(BOT_STATE, 'utf8'))
+    if (state.pid === process.pid) fs.rmSync(BOT_STATE, { force: true })
+  } catch {}
+}
+
+function isBotProcess(pid) {
+  try {
+    const stdout =
+      process.platform === 'win32'
+        ? execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`], {
+            encoding: 'utf8',
+            windowsHide: true,
+          })
+        : execFileSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
+    return /bot[\\/]index\.mjs/i.test(stdout)
+  } catch {
+    return false
+  }
+}
+
+try {
+  const previous = JSON.parse(fs.readFileSync(BOT_STATE, 'utf8'))
+  if (previous.pid && previous.pid !== process.pid && isBotProcess(previous.pid)) {
+    console.error(`ربات از قبل روشن است (PID ${previous.pid}).`)
+    process.exit(1)
+  }
+} catch {}
+
+saveBotState()
+process.on('exit', clearBotState)
+process.on('SIGINT', () => process.exit(0))
+process.on('SIGTERM', () => process.exit(0))
 
 const API = `https://api.telegram.org/bot${TOKEN}`
 const OWNER = process.env.TELEGRAM_ALLOWED_CHAT_ID?.trim() ?? ''

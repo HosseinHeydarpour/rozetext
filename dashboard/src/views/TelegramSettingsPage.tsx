@@ -19,6 +19,15 @@ import SmartToyRoundedIcon from '@mui/icons-material/SmartToyRounded'
 import KeyRoundedIcon from '@mui/icons-material/KeyRounded'
 import TerminalRoundedIcon from '@mui/icons-material/TerminalRounded'
 import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded'
+import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded'
+import SendRoundedIcon from '@mui/icons-material/SendRounded'
+import StopRoundedIcon from '@mui/icons-material/StopRounded'
+
+interface BotStatus {
+  running: boolean
+  pid: number | null
+  startedAt: string | null
+}
 
 interface TelegramResponse {
   tokenSet: boolean
@@ -26,6 +35,7 @@ interface TelegramResponse {
   ownerMasked: string | null
   model: string | null
   health: { ok: boolean; username?: string; name?: string; error?: string }
+  bot: BotStatus
   skills: { name: string; label: string; summary: string; when: string; steps: string[] }[]
   groups: { id: string; title: string; type: string; seen_at: string }[]
   command: string
@@ -39,6 +49,9 @@ export default function TelegramSettingsPage() {
   const [file, setFile] = useState<File | null>(null)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState<{ severity: 'success' | 'error'; message: string } | null>(null)
+  const [botBusy, setBotBusy] = useState<'start' | 'stop' | null>(null)
+  const [testing, setTesting] = useState(false)
+  const [botNotice, setBotNotice] = useState<{ severity: 'success' | 'error'; message: string } | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -84,6 +97,56 @@ export default function TelegramSettingsPage() {
       setSending(false)
     }
   }
+
+  const controlBot = async (action: 'start' | 'stop') => {
+    setBotBusy(action)
+    setBotNotice(null)
+    try {
+      const response = await fetch('/api/telegram/bot', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action }),
+      })
+      const body = (await response.json()) as {
+        ok?: boolean
+        running?: boolean
+        pid?: number | null
+        startedAt?: string | null
+        error?: string
+      }
+      if (!response.ok || !body.ok) throw new Error(body.error ?? 'عملیات ناموفق بود.')
+      setData((current) =>
+        current
+          ? {
+              ...current,
+              bot: { running: Boolean(body.running), pid: body.pid ?? null, startedAt: body.startedAt ?? null },
+            }
+          : current,
+      )
+      setBotNotice({ severity: 'success', message: action === 'start' ? 'ربات روشن شد.' : 'ربات خاموش شد.' })
+    } catch (cause) {
+      setBotNotice({ severity: 'error', message: String((cause as Error).message ?? cause) })
+    } finally {
+      setBotBusy(null)
+    }
+  }
+
+  const sendTest = async () => {
+    setTesting(true)
+    setBotNotice(null)
+    try {
+      const response = await fetch('/api/telegram/test', { method: 'POST' })
+      const body = (await response.json()) as { ok?: boolean; error?: string }
+      if (!response.ok || !body.ok) throw new Error(body.error ?? 'ارسال ناموفق بود.')
+      setBotNotice({ severity: 'success', message: 'پیام تست به چت مجاز رفت. اگر نرسید، در تلگرام به ربات /start بده.' })
+    } catch (cause) {
+      setBotNotice({ severity: 'error', message: String((cause as Error).message ?? cause) })
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  const running = data?.bot?.running ?? false
 
   return (
     <Box>
@@ -133,8 +196,73 @@ export default function TelegramSettingsPage() {
               {data?.command ?? 'npm run bot'}
             </Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-              ربات به‌صورت یک پروسهٔ جدا روی همین ماشین اجرا می‌شود؛ وضعیت این صفحه فقط اتصال توکن را بررسی می‌کند.
+              ربات به‌صورت یک پروسهٔ جدا روی همین ماشین اجرا می‌شود. وضعیت بالا فقط اتصال توکن را می‌سنجد؛ روشن و خاموش کردن پروسه در کارت بعدی است.
             </Typography>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader title="کنترل ربات" subheader="روشن و خاموش کردن پروسهٔ ربات روی همین ماشین." />
+          <CardContent sx={{ pt: 0 }}>
+            <Stack spacing={2}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' }, flexWrap: 'wrap' }}>
+                <Chip
+                  icon={<SmartToyRoundedIcon />}
+                  color={running ? 'success' : 'default'}
+                  variant={running ? 'filled' : 'outlined'}
+                  label={!data ? 'در حال خواندن وضعیت…' : running ? 'روشن' : 'خاموش'}
+                  sx={{ alignSelf: { xs: 'flex-start', sm: 'auto' } }}
+                />
+                {running && data?.bot?.pid ? (
+                  <Typography variant="caption" color="text.secondary" dir="ltr">
+                    PID {data.bot.pid}
+                  </Typography>
+                ) : null}
+                <Box sx={{ flex: 1 }} />
+                <Button
+                  variant="contained"
+                  startIcon={<PlayArrowRoundedIcon />}
+                  onClick={() => void controlBot('start')}
+                  disabled={!data?.tokenSet || running || botBusy !== null}
+                  sx={{ minHeight: 44 }}
+                >
+                  {botBusy === 'start' ? 'در حال روشن کردن…' : 'روشن کردن'}
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  startIcon={<StopRoundedIcon />}
+                  onClick={() => void controlBot('stop')}
+                  disabled={!running || botBusy !== null}
+                  sx={{ minHeight: 44 }}
+                >
+                  {botBusy === 'stop' ? 'در حال خاموش کردن…' : 'خاموش کردن'}
+                </Button>
+              </Stack>
+
+              <Divider />
+
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' }, flexWrap: 'wrap' }}>
+                <Button
+                  variant="outlined"
+                  startIcon={<SendRoundedIcon />}
+                  onClick={() => void sendTest()}
+                  disabled={!data?.ownerSet || testing || botBusy !== null}
+                  sx={{ minHeight: 44 }}
+                >
+                  {testing ? 'در حال ارسال…' : 'ارسال پیام تست'}
+                </Button>
+                <Typography variant="caption" color="text.secondary">
+                  پیام تست به چت مجاز (TELEGRAM_ALLOWED_CHAT_ID) می‌رود. این پیام فقط توکن و دسترسی را بررسی می‌کند؛ برای تست پاسخ‌دادن، در تلگرام به ربات پیام بده.
+                </Typography>
+              </Stack>
+
+              {botNotice ? (
+                <Alert severity={botNotice.severity} sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                  {botNotice.message}
+                </Alert>
+              ) : null}
+            </Stack>
           </CardContent>
         </Card>
 

@@ -76,7 +76,7 @@ The reel-audio card prefills a reel link from `data/main-database/reels_database
 
 ## Settings
 
-`/settings/telegram` reads the bot catalog from `bot/skills.mjs` and the token state from `.env` through `/api/telegram` (the token value is never returned; it only calls Telegram `getMe` to prove the connection). It lists each skill with its label, summary, when-to-run line and steps, plus the `npm run bot` command. The section holds only this screen for now.
+`/settings/telegram` reads the bot catalog from `bot/skills.mjs` and the token state from `.env` through `/api/telegram` (the token value is never returned; it only calls Telegram `getMe` to prove the connection). It lists each skill with its label, summary, when-to-run line and steps, plus the `npm run bot` command. It also controls the bot process: start and stop through `/api/telegram/bot` (PID in `runtime/telegram-bot.json`, log in `runtime/telegram-bot.log`) and a test message through `/api/telegram/test`. The status chip reads the process, not only the token. The section holds only this screen for now.
 
 ## Schedule screen
 

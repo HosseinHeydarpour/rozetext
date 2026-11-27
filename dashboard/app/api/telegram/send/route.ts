@@ -1,25 +1,9 @@
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
 import { NextResponse } from 'next/server'
+import { readEnv } from '../env'
 import { readGroups } from '../groups'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-
-const ROOT = path.join(process.cwd(), '..')
-
-async function readToken() {
-  try {
-    const text = await readFile(path.join(ROOT, '.env'), 'utf8')
-    for (const line of text.split(/\r?\n/)) {
-      const match = line.match(/^TELEGRAM_BOT_TOKEN=(.*)$/)
-      if (match) return match[1].trim()
-    }
-  } catch {
-    // no env file
-  }
-  return ''
-}
 
 interface SendBody {
   chatId?: string
@@ -40,7 +24,8 @@ const decode = (value: string) => {
  * The bot itself only listens; publishing from the dashboard goes through here.
  */
 export async function POST(request: Request) {
-  const token = await readToken()
+  const { env } = await readEnv()
+  const token = env.TELEGRAM_BOT_TOKEN?.trim() ?? ''
   if (!token) return NextResponse.json({ error: 'TELEGRAM_BOT_TOKEN تنظیم نشده است.' }, { status: 400 })
 
   const body = (await request.json().catch(() => ({}))) as SendBody

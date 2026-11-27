@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { NextResponse } from 'next/server'
+import { botStatus } from './bot-process'
+import { readEnv, ROOT } from './env'
 import { readGroups } from './groups'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-
-const ROOT = path.join(process.cwd(), '..')
 
 interface SkillEntry {
   name: string
@@ -14,21 +14,6 @@ interface SkillEntry {
   summary: string
   when: string
   steps: string[]
-}
-
-async function readEnv() {
-  const env: Record<string, string> = {}
-  let error: string | null = null
-  try {
-    const text = await readFile(path.join(ROOT, '.env'), 'utf8')
-    for (const line of text.split(/\r?\n/)) {
-      const match = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/)
-      if (match) env[match[1]] = match[2].trim()
-    }
-  } catch (cause) {
-    error = String((cause as Error).message ?? cause)
-  }
-  return { env, error }
 }
 
 async function telegramMe(token: string) {
@@ -41,7 +26,13 @@ async function telegramMe(token: string) {
     if (!body.ok) return { ok: false, error: body.description ?? 'getMe failed' }
     return { ok: true, username: body.result?.username ?? '', name: body.result?.first_name ?? '' }
   } catch (error) {
-    return { ok: false, error: String((error as Error).message ?? error) }
+    const aborted = (error as Error).name === 'AbortError'
+    return {
+      ok: false,
+      error: aborted
+        ? 'بررسی اتصال به تلگرام در ۶ ثانیه جواب نداد. توکن ست است؛ با ارسال پیام تست دوباره بررسی کن.'
+        : String((error as Error).message ?? error),
+    }
   }
 }
 
@@ -50,8 +41,7 @@ export async function GET() {
   const token = env.TELEGRAM_BOT_TOKEN ?? ''
   const owner = env.TELEGRAM_ALLOWED_CHAT_ID ?? ''
 
-  const skills = await readSkills()
-  const groups = await readGroups()
+  const [skills, groups, bot] = await Promise.all([readSkills(), readGroups(), botStatus()])
 
   const health = token ? await telegramMe(token) : { ok: false, error: 'TELEGRAM_BOT_TOKEN تنظیم نشده است.' }
 
@@ -62,6 +52,7 @@ export async function GET() {
     webappUrl: env.TELEGRAM_WEBAPP_URL ? env.TELEGRAM_WEBAPP_URL.replace(/(bot[^/]+)/, 'bot***') : null,
     model: env.OPENCODE_MODEL ?? null,
     health,
+    bot,
     skills,
     groups,
     envError,
