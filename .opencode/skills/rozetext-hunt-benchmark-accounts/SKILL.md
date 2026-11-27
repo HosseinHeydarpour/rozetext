@@ -5,6 +5,27 @@ description: "Verify and discover Instagram benchmark accounts for the rozetext 
 
 # rozetext-hunt-benchmark-accounts
 
+## Browser mode (ask first)
+
+Ask once, before the first profile, unless the user already chose a route this session:
+
+> با کدوم مسیر بریم؟
+> 1. اسکریپت: `npm run benchmark:hunt` روی پروفایل کلکتور
+> 2. browse: کروم خودت، اگر پروفایل کلکتور هم به browse وصل شده باشد
+
+- **Script**: follow this file as written.
+- **browse**: follow the browse route below plus `../rozetext/BROWSE-MODE.md`.
+
+### Browse route
+
+1. `browse.status` must list a separate browser for the collector profile. If only the page browser is connected, stop and offer the script route: this skill never runs on `rozetext.ir`.
+2. Open `https://www.instagram.com/` on that browser and read the handle. It must be `hosseinheydarpour`.
+3. Per account: open `https://www.instagram.com/<handle>/` and read `posts`, `following`, `followers` from the profile header, plus the bio text and the picture. A 404 means `verified: false` and `verify_error: "not_found"`; it is a result, not a retry.
+4. Profile picture: fetch the image bytes inside the page and base64 them into `avatar_base64` with `avatar_mime`. If the bytes cannot be read, leave both fields empty and say so. Never put a URL in `avatar_base64`.
+5. Write `data/benchmark-accounts/benchmark_accounts.json` with the same fields the script sets (`verified`, `verified_at`, counts, `private`, candidate flags). Read the file first, keep every key, and save atomically through a `.tmp` rename.
+6. Style review works the same way: screenshot the profile, read it against `Page style` and `What to hunt`, then set `style_match`, `style_notes`, `style_checked_at` and clear `needs_style_review`.
+7. Keep the human pacing and the discovery routes below. No likes, follows, comments or DMs, and stop at the first challenge.
+
 ## When to use
 
 For verifying the benchmark account registry or adding new benchmark accounts. The collector account does the browsing; the page account never opens Instagram here.

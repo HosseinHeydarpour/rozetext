@@ -7,6 +7,24 @@ description: "Run the daily rozetext data collection: the dashboard snapshot fir
 
 One command for the daily snapshot. It runs the other skills' scripts in order and files the results by date.
 
+## Browser mode (ask first)
+
+Ask once, before the first step, unless the user already chose a route this session:
+
+> با کدوم مسیر بریم؟
+> 1. اسکریپت: `npm run data:collect` که هر دو مهارت را با پروفایل اختصاصی اجرا می‌کند
+> 2. browse: هر دو مهارت را در حالت browse روی کروم خودت اجرا کن
+
+- **Script**: follow this file as written.
+- **browse**: run `rozetext-dashboard-data` and then `rozetext-meta-suite`, each in its own browse route, in the same order. Follow `../rozetext/BROWSE-MODE.md` for the shared rules.
+
+Browse route additions:
+
+1. One date folder per local day, same as the script: `data/runs/<date>/dashboard/` and `data/runs/<date>/meta-suite/`. After both skills finish, copy their outputs the way `collect-data.mjs` does: `data/insights-account.json` → `dashboard/insights-account.json`; the newest `Aug-*.csv` and `content-table.csv|json` → `meta-suite/`; `exports/insights/*` → `meta-suite/insights/`; `exports/audience/*` → `meta-suite/audience/`; `exports/ranges/*` → `meta-suite/ranges/`.
+2. Write `data/runs/<date>/manifest.json` with the same keys as the script writes: `date`, `started_at`, `full`, `steps` (`name`, `code`, `at`), `files`, `finished_at`. Use `code: 0` for a step that finished and `code: 1` for one that failed; never drop the field.
+3. A step that stopped on a challenge is a failure in the manifest, with the reason in the run report. Do not fill its files from an older run.
+4. With `--full`, also collect the seven date ranges from `rozetext-meta-suite` and add a `meta-ranges` step to the manifest.
+
 ## Run
 
 ```bash

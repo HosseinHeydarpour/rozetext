@@ -5,6 +5,30 @@ description: "Open Meta Business Suite for the rozetext page and sign in through
 
 # rozetext-meta-suite
 
+## Browser mode (ask first)
+
+Ask once, before the first page load, unless the user already chose a route this session:
+
+> با کدوم مسیر بریم؟
+> 1. اسکریپت: پروفایل اختصاصی Chrome و `npm run meta:*`
+> 2. browse: کروم خودت، با لاگین فیسبوکی که همین حالا داری
+
+- **Script**: follow this file as written.
+- **browse**: follow the browse route below plus `../rozetext/BROWSE-MODE.md`.
+
+### Browse route
+
+1. `browse.status` must show a connected browser. Open `https://business.facebook.com/` and confirm the rozetext.ir page asset is in the switcher and no login form appears.
+2. Each export keeps the script's target page and reads the same fields:
+   - posts: `business.facebook.com/latest/posts`, Export data, Instagram tab, the rozetext.ir account, Aug 1, 2026 to today, content level Post.
+   - results: `business.facebook.com/latest/insights/results`.
+   - audience: the audience screen the audience section below describes.
+   - content: the Content table screen, for watch time.
+3. Keep the same pauses and the same one-page-at-a-time rule as `Human behaviour` below.
+4. Write the same files in the same folders as the scripts: the posts CSV and `content-table.csv|json` at the top of `data/exports/`, and `insights/`, `audience/`, `ranges/` in their own subfolders. Same headers and keys; read an existing file from `data/exports/` first if you need the shape. The daily run copies these into `data/runs/<date>/meta-suite/`; this skill does not.
+5. The CSV download lands in Chrome's normal Downloads folder, not in the repo. Ask the user to confirm the newest file, then copy it to the same `data/exports/` name the script uses and delete nothing else. If the user cannot find it, say so and leave the export step unfinished rather than inventing a path.
+6. A checkpoint, a 2FA prompt or a login screen is a stop: hand the tab to the user and wait. This route never signs in.
+
 ## When to use
 
 Work that lives in Meta Business Suite: page inbox, content calendar, page-level analytics, audience data, ads overview. For the Instagram professional dashboard use `rozetext-dashboard-data`; for the account session use `rozetext-login`.

@@ -5,6 +5,24 @@ description: "Authenticated Instagram session for @rozetext.ir. Opens Chrome, lo
 
 # rozetext-login
 
+## Browser mode (ask first)
+
+Ask once, before anything opens, unless the user already chose a route this session:
+
+> با کدوم مسیر بریم؟
+> 1. اسکریپت: لاگین در پروفایل اختصاصی Chrome و ساخت `runtime/ig-state.json`
+> 2. browse: کروم خودت که همین حالا لاگین است
+
+- **Script**: follow this file as written.
+- **browse**: there is nothing to log in. The paired Chrome is the user's own, so this skill only verifies it. Follow `../rozetext/BROWSE-MODE.md`.
+
+### Browse route
+
+1. `browse.status` must show a connected browser.
+2. Open `https://www.instagram.com/` and read the handle. `rozetext.ir` means the session is ready.
+3. Logged out, another account, or a checkpoint: stop and ask the user to fix it in their own Chrome. Never type the password, never touch `.env`, never import cookies.
+4. No `runtime/ig-state.json` is written in this route. Every later step of the task must also run in browse mode on the same browser; a script step would look for a session file that does not exist.
+
 ## When to use
 
 Only for work that needs an authenticated session: insights, saves, reach, DMs, comments, audience data. Public profile and post metrics come from BeatAPI; do not open a browser for those.

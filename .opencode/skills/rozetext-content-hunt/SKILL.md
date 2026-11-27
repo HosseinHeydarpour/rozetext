@@ -111,6 +111,8 @@ npm run reels:content -- --account=hunt --limit=20
 
 The script opens the collect profile, reads the live handle, refuses `rozetext.ir`, and saves 3-5 frames per reel to `runtime/reel-shots/` with a manifest.
 
+browse route for this step only: with the collector browser paired, open each staged reel URL and capture 3-5 frames with the browse screenshot tools, then write `runtime/reel-content/transcripts.json` exactly as this section expects and run the `--apply` command below. Same handle check, same pacing, same stop-on-challenge rule as `rozetext-database-updator`. Discovery and scoring stay on BeatAPI and local data, which need no browser.
+
 Read the screenshots and write `runtime/reel-content/transcripts.json`, keyed by shortcode, with the exact on-screen text:
 
 - preserve line breaks and spelling
@@ -284,7 +286,7 @@ The model is a heuristic until the feedback loop has 20 measured posts. Recalibr
 ## Feedback loop
 
 1. When the user publishes a confirmed text, find its `Default` item by source shortcode. Fill `url` with the page's reel URL, `date` with the publish date, set `status: "published"` in the queue, and set `published: true`, `published_url` and `published_at` in the daily file that holds that shortcode. Update the daily file's `published` count.
-2. 7 and 30 days later, pull the page's reel metrics (`npm run sync`, or the Meta export), match the published shortcode, and fill `last_stats` (`views`, `followers`, `share`, `save`) in the database item and `status: "measured"` plus the real numbers in the queue.
+2. 7 and 30 days later, pull the page's reel metrics (`npm run data:collect`, or the Meta export), match the published shortcode, and fill `last_stats` (`views`, `followers`, `share`, `save`) in the database item and `status: "measured"` plus the real numbers in the queue.
 3. Never fill a missing metric with a guess. Missing stays missing.
 4. Monthly, compare the viral rate of A, B and C. If A does not beat B, the weights or the 65 bar are wrong; adjust `data/content-hunt/model.json` and log the change.
 5. After 20 measured posts, refit the weights on real outcomes instead of the original 512.

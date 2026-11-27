@@ -38,7 +38,7 @@ const PROMO_RE = [
 ]
 const OPT_OUT_RE = /\b(?:stop|unsubscribe)\b|لغو\s*(?:عضویت|پیام)|دیگه\s*پیام\s*(?:نده|ندید)|پیام\s*ندید/i
 const UI_RE = /^(?:seen|delivered|sent|now|active now|send|ارسال|دیده شد|ارسال شد|الان|فعال|در حال تایپ)(?:\s|$)/i
-const TIME_RE = /^(?:\d+\s*(?:m|h|d|w|دقیقه|ساعت|روز|هفته)|(?:\d{1,2}:\d{2})|yesterday|today|دیروز|امروز)$/i
+const TIME_RE = /^(?:new messages|پیام‌های جدید|\d+\s*(?:m|h|d|w|دقیقه|ساعت|روز|هفته)|(?:\d{1,2}:\d{2})(?:\s*[AP]M)?|yesterday|today|دیروز|امروز)$/i
 
 try {
   process.loadEnvFile(path.join(ROOT, '.env'))
@@ -47,12 +47,14 @@ try {
 const arg = (name) => process.argv.find((value) => value.startsWith(`--${name}=`))?.slice(name.length + 3)
 const has = (name) => process.argv.includes(`--${name}`)
 const profileHandle = arg('profile')
-const mode = has('send') ? 'send' : profileHandle ? 'profile' : has('self-test') ? 'self-test' : 'scan'
+const inspectId = arg('inspect')
+const mode = has('send') ? 'send' : profileHandle ? 'profile' : inspectId ? 'inspect' : has('self-test') ? 'self-test' : 'scan'
 const limit = Math.max(
   1,
   Math.min(Number(arg('limit')) || (mode === 'send' ? DEFAULT_SEND : DEFAULT_SCAN), mode === 'send' ? MAX_SEND : MAX_SCAN),
 )
 const forceHours = has('force-hours')
+const tab = (arg('tab') || 'primary').toLowerCase()
 
 const pause = (page, min = 500, max = 1200) =>
   page.waitForTimeout(min + Math.floor(Math.random() * Math.max(1, max - min)))
@@ -409,19 +411,28 @@ async function currentRowText(page, thread) {
   return fallback
 }
 
-async function scan(page) {
-  setStatus('scanning', { message: 'Opening the inbox' })
+async function openInbox(page) {
   await page.goto('https://www.instagram.com/direct/inbox/', { waitUntil: 'domcontentloaded', timeout: 60_000 })
   await pause(page, 2500, 4500)
   await checkBlocked(page)
   await dismissOverlays(page)
+  if (tab === 'primary') return
+  const tabLabels = { general: /^general/i, requests: /^request/i }
+  const button = page.locator('div[role="tab"]').filter({ hasText: tabLabels[tab] }).first()
+  await button.click({ timeout: 15_000 })
+  await pause(page, 2200, 3600)
+}
+
+async function scan(page) {
+  setStatus('scanning', { message: 'Opening the inbox' })
+  await openInbox(page)
 
   const threads = []
   const visitedIds = new Set()
   const visitedKeys = new Set()
 
   for (let attempt = 0; attempt < limit * 4 && threads.length < limit; attempt += 1) {
-    const rows = inboxRows(page).filter({ hasText: /Unread/i })
+    const rows = inboxRows(page).filter({ hasText: tab === 'primary' ? /Unread/i : /(?:Unread|·\s*\d)/ })
     const count = await rows.count()
     let picked = null
     for (let index = 0; index < count; index += 1) {
@@ -445,9 +456,7 @@ async function scan(page) {
 
     if (!id || visitedIds.has(id)) {
       visitedKeys.add(normalizePreview(picked.text))
-      await page.goto('https://www.instagram.com/direct/inbox/', { waitUntil: 'domcontentloaded', timeout: 60_000 })
-      await pause(page, 1800, 3200)
-      await dismissOverlays(page)
+      await openInbox(page)
       continue
     }
 
@@ -461,11 +470,15 @@ async function scan(page) {
     await page.screenshot({ path: shot }).catch(() => {})
 
     const preview = normalizePreview(picked.text)
-    const lastInFingerprint = fingerprint(`${id}|${preview}`)
+    const inbound = [...info.messages].reverse().find((message) => message.direction === 'in')
+    // An image or voice message has no text, so its thread fingerprints on the id alone;
+    // shortcut: a newer attachment to the same thread is not detected, the cooldown covers repeats.
+    const lastInFingerprint = fingerprint(`${id}|${norm(inbound?.text)}`)
     let skipReason = null
     if (info.isGroup) skipReason = 'group'
     else if (!info.username) skipReason = 'unknown_username'
-    else if (!isUnreadRow(picked.text)) skipReason = 'not_unread'
+    else if (tab === 'primary' && !isUnreadRow(picked.text)) skipReason = 'not_unread'
+    else if (/liked a message|liked your message/i.test(preview)) skipReason = 'activity_not_message'
     else if (isOutgoingRow(picked.text)) skipReason = 'last_message_is_ours'
     else if (state.opt_out.includes(info.username.toLowerCase())) skipReason = 'opted_out'
     else if (state.threads[id]?.last_reply_at && Date.now() - Date.parse(state.threads[id].last_reply_at) < THREAD_COOLDOWN) {
@@ -488,9 +501,7 @@ async function scan(page) {
       scanned_at: new Date().toISOString(),
     })
 
-    await page.goto('https://www.instagram.com/direct/inbox/', { waitUntil: 'domcontentloaded', timeout: 60_000 })
-    await pause(page, 1800, 3200)
-    await dismissOverlays(page)
+    await openInbox(page)
   }
 
   if (!threads.length) {
@@ -607,13 +618,14 @@ async function send(page, replies) {
     else if (thread.username && live.username && live.username.toLowerCase() !== thread.username.toLowerCase()) {
       problem = 'wrong_thread'
     } else {
-      const rowText = await currentRowText(page, thread)
-      if (!rowText) problem = 'row_not_found'
-      else if (fingerprint(`${thread.id}|${normalizePreview(rowText)}`) !== reply.reply_to) {
+      const liveMessages = visibleMessages(live.messages)
+      const inbound = [...liveMessages].reverse().find((message) => message.direction === 'in')
+      const lastLive = liveMessages[liveMessages.length - 1]
+      if (fingerprint(`${thread.id}|${norm(inbound?.text)}`) !== reply.reply_to) {
         problem = 'thread_changed'
-      } else if (isOutgoingRow(rowText)) {
+      } else if (lastLive?.direction === 'out') {
         problem = 'last_message_is_ours'
-      } else if (OPT_OUT_RE.test(normalizePreview(rowText))) {
+      } else if (inbound && OPT_OUT_RE.test(norm(inbound.text))) {
         if (!state.opt_out.includes(thread.username.toLowerCase())) {
           state.opt_out.push(thread.username.toLowerCase())
           saveJson(STATE_FILE, state)
@@ -669,6 +681,46 @@ async function send(page, replies) {
   setStatus('ok', { sent, skipped, remaining: valid.length - sent })
 }
 
+async function inspectThread(page) {
+  const id = String(inspectId).replace(/\D/g, '')
+  if (!id) halt('error', `Invalid thread id: ${inspectId}`, 1)
+  setStatus('inspecting', { id })
+  await page.goto(`https://www.instagram.com/direct/t/${id}/`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+  await pause(page, 2400, 4200)
+  await checkBlocked(page)
+  await scrollToLatest(page)
+  const info = await extractThread(page)
+  const messages = visibleMessages(info.messages)
+  const inbound = [...messages].reverse().find((message) => message.direction === 'in')
+  const lastLive = messages[messages.length - 1]
+  const ours = lastLive?.direction === 'out'
+  const thread = {
+    id,
+    url: `https://www.instagram.com/direct/t/${id}/`,
+    username: info.username,
+    display_name: info.displayName,
+    is_group: info.isGroup,
+    messages: messages.slice(-20),
+    preview: '',
+    last_in: info.isGroup || ours ? null : fingerprint(`${id}|${norm(inbound?.text)}`),
+    last_message_direction: ours ? 'out' : 'in',
+    has_unanswered: !info.isGroup && !ours,
+    skip_reason: info.isGroup ? 'group' : ours ? 'last_message_is_ours' : null,
+    screenshot: '',
+    scanned_at: new Date().toISOString(),
+  }
+  const data = loadJson(THREADS_FILE, { threads: [] })
+  data.threads = [...(data.threads || []).filter((item) => String(item.id) !== id), thread]
+  saveJson(THREADS_FILE, data)
+  setStatus('ok', {
+    id,
+    username: thread.username,
+    last_in: thread.last_in,
+    inbound: inbound?.text ?? null,
+    last_messages: messages.slice(-6),
+  })
+}
+
 async function readProfile(page) {
   const handle = String(profileHandle || '').replace(/^@/, '').trim()
   if (!/^[A-Za-z0-9._]{1,30}$/.test(handle)) halt('error', `Invalid handle: ${handle}`, 1)
@@ -708,6 +760,9 @@ async function readProfile(page) {
 let context
 let page
 try {
+  if (!['primary', 'general', 'requests'].includes(tab)) {
+    halt('error', `Unknown inbox tab: ${tab}. Use primary, general or requests.`, 1)
+  }
   if (mode === 'send' && !forceHours && !withinHours(new Date(), HOUR_START, HOUR_END)) {
     halt('outside_hours', `Sending is allowed only between ${HOUR_START}:00 and ${HOUR_END}:00.`, 3)
   }
@@ -731,6 +786,7 @@ try {
 
   if (mode === 'scan') await scan(page)
   else if (mode === 'profile') await readProfile(page)
+  else if (mode === 'inspect') await inspectThread(page)
   else await send(page, replies)
 } catch (error) {
   if (error instanceof Halt) {

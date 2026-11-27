@@ -7,6 +7,26 @@ description: "Fill the empty `content` field of the reels database from the reel
 
 The reels database stores the on-screen text of every reel in `content`. Some reels were added without it. This skill opens those reels with the burner account, captures the frames, transcribes the text, and writes it back.
 
+## Browser mode (ask first)
+
+Ask once, before the first reel, unless the user already chose a route this session:
+
+> با کدوم مسیر بریم؟
+> 1. اسکریپت: `npm run reels:content` روی پروفایل کلکتور
+> 2. browse: کروم خودت، اگر پروفایل کلکتور هم به browse وصل شده باشد
+
+- **Script**: follow this file as written.
+- **browse**: follow the browse route below plus `../rozetext/BROWSE-MODE.md`.
+
+### Browse route
+
+1. `browse.status` must list a separate browser for the collector profile, and `https://www.instagram.com/` on it must read `hosseinheydarpour`. No collector browser or any other handle means stop; the page account never opens a reel here.
+2. Pick the same batch shape as the script: up to 8 reels with an empty `content`, at random, one at a time.
+3. Open `https://www.instagram.com/reel/<code>/`, let it play, and capture one or two frames with the browse screenshot tools. Read them from the frame, not from the caption.
+4. Write `runtime/reel-content/transcripts.json` in the shape `Step 2` gives below, following its transcription rules exactly.
+5. Apply with the data step, unchanged: `npm run reels:content -- --apply`. It merges, guards the non-empty fields, saves atomically and cleans up. Do not edit the database by hand.
+6. Keep the pacing and the batch caps from `Human behaviour` below. Two navigations failing in a row, or two reels in a row without a frame, means stop for the day.
+
 ## When to use
 
 - `content` is empty for one or more reels in the database.

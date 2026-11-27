@@ -5,6 +5,27 @@ description: "Cautious, human-paced management of @rozetext.ir Instagram DMs. Sc
 
 # rozetext-direct-admin
 
+## Browser mode (ask first)
+
+Ask once, before the inbox opens, unless the user already chose a route this session:
+
+> با کدوم مسیر بریم؟
+> 1. اسکریپت: `npm run direct:admin -- --scan` و `--send` روی پروفایل اختصاصی
+> 2. browse: کروم خودت که همین حالا لاگین است
+
+- **Script**: follow this file as written.
+- **browse**: follow the browse route below plus `../rozetext/BROWSE-MODE.md`.
+
+### Browse route
+
+1. `browse.status` must show the page browser. Open `https://www.instagram.com/` and read the handle: `rozetext.ir` only.
+2. Open `https://www.instagram.com/direct/inbox/` and read the rows without opening them, then open the threads one at a time. Opening a thread marks it read, exactly as the script route does.
+3. Build the same picture the scan gives: handle, last incoming message, direction, `has_unanswered`, and a screenshot for anything that is not text.
+4. Draft and show the exact text per thread, then wait for explicit approval. Same caps as `Non-negotiables`: 5 threads scanned, 3 sent per run, 15 per day, 10:00 to 22:00.
+5. Send in the thread itself, one at a time, and verify the message appears before moving on.
+6. Record the batch in `runtime/direct-admin/replies.json` with `thread_id`, `username`, `text` and `approved_at`. `reply_to` is the script scan's fingerprint, so leave it out in this route.
+7. A challenge, a login wall or an action block is a stop: hand the tab to the user, do not retry, do not clear cookies.
+
 ## When to use
 
 The page's Instagram inbox: unanswered DMs, welcomes, thank-yous, poem reactions, community care.
@@ -50,13 +71,22 @@ npm run direct:admin -- --scan --limit=3
 
 - Headed Chrome on the page profile.
 - Opens the unread threads one by one, reads the header and text messages, and screenshots each conversation.
-- The inbox row preview is the last-message signal. Attachments (photo, voice note, sticker) show up in the screenshot, not always in the text.
+- `--tab=primary|general|requests` picks the inbox tab; the default is `primary`. On `general` and `requests`, every row with an unread count is fair game, not only rows labelled Unread.
+- The inbox row picks the thread and its direction. `last_in` fingerprints the last incoming message text inside the thread, and the send step re-checks that same message.
 - Writes `runtime/direct-admin/threads.json` and `runtime/direct-admin/shots/<thread-id>.png`.
 - Status: `runtime/direct-admin/run.json`.
 
 Read `threads.json`. For each thread with `has_unanswered: true`, read the screenshot too. The parsed text is a convenience; the screenshot is the source of truth.
 
 Opening a thread marks it read in Instagram. If you skip a reply, it will not appear as unread in the next scan. Reply in the same batch, or keep its `url` from `threads.json`.
+
+### 2b. Inspect one thread
+
+```bash
+npm run direct:admin -- --inspect=<thread-id>
+```
+
+Reads one conversation directly, without walking the inbox, and upserts its entry in `threads.json`. Use it for a thread whose row is missing or unreliable: a request, a general-tab thread, or one that disappeared from the unread list. It still marks the thread read.
 
 ### 3. Draft
 
@@ -74,7 +104,7 @@ Write only the replies you want to send to `runtime/direct-admin/replies.json`:
 ]
 ```
 
-- `reply_to` is the `last_in` fingerprint from `threads.json`. It comes from the inbox row preview at scan time, not from the message text, so it still works when the last message is a photo or a voice note.
+- `reply_to` is the `last_in` fingerprint from `threads.json`. The scan builds it from the last incoming message text in the thread, and the send step re-checks the same message. A last message that is only a photo, voice note or sticker has no text, so its fingerprint is the thread id alone; the 20-hour cooldown is what stops a repeat there.
 - Set `approved_at` only after the user approves. The send script refuses an entry without it and expires it after 24 hours.
 - Leave out any thread you are not sure about. A skipped thread is not a failure.
 
@@ -90,11 +120,11 @@ npm run direct:admin -- --send --limit=1
 
 The first send on a new setup is one message, with the user watching. After that, the default is 3.
 
-The script re-checks the account, the inbox row preview, the last message direction, the daily cap, the hour, the opt-out list, and the approval timestamp. If anything changed, it skips and says why.
+The script re-checks the account, the live thread's last incoming message fingerprint, the last message direction, the daily cap, the hour, the opt-out list, and the approval timestamp. If anything changed, it skips and says why.
 
 ### 5. Report
 
-Report: sent, skipped with reason, escalated. If a reply is skipped with `row_not_found` or `thread_changed`, rescan before retrying. Do not paste private message text into a commit, a data file, or the dashboard.
+Report: sent, skipped with reason, escalated. If a reply is skipped with `thread_changed` or `last_message_is_ours`, rescan before retrying. Do not paste private message text into a commit, a data file, or the dashboard.
 
 After the batch, delete `runtime/direct-admin/shots/`, `runtime/direct-admin/profiles/`, and `runtime/direct-admin/threads.json` if the user does not need them. Keep `state.json` only for the cooldown and opt-out memory.
 
@@ -103,6 +133,8 @@ After the batch, delete `runtime/direct-admin/shots/`, `runtime/direct-admin/pro
 `threads.json` gives each thread:
 
 - `username`, `display_name`, `is_group`, `messages` (last 20 text messages), `preview`, `last_in`, `last_message_direction`, `has_unanswered`, `skip_reason`, `screenshot`.
+
+`skip_reason` is one of `group`, `unknown_username`, `not_unread`, `activity_not_message` (a like, not a message), `last_message_is_ours`, `opted_out`, `replied_recently`.
 
 Only the last incoming message needs an answer. Earlier messages give context: name, what they asked, what was already promised.
 
@@ -244,7 +276,6 @@ Do not send a holding reply to a crisis or a legal threat. Just escalate.
 - `wrong_account`: stop. Do not log in from here.
 - `profile_in_use`: close the other Chrome window on the page profile, then retry.
 - `needs_human`: challenge or checkpoint. The user resolves it in Chrome. Stop.
-- `selectors_failed`: no unread rows were found or Instagram changed the page. Do not guess. Read the screenshot and report.
 - `draft_mismatch`: the text did not land in the composer. Nothing was sent. Check the page and retry once.
 - `unverified`: the message may have been sent. Open the thread and check. Do not resend. If the thread shows no message, remove that thread id from `state.json` before a new scan.
 - `outside_hours`: run later, or ask the user before using `--force-hours`.

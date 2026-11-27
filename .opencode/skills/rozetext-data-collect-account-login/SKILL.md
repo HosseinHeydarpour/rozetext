@@ -5,6 +5,25 @@ description: "Separate Instagram session for the data-collection (burner) accoun
 
 # rozetext-data-collect-account-login
 
+## Browser mode (ask first)
+
+Ask once, before anything opens, unless the user already chose a route this session:
+
+> با کدوم مسیر بریم؟
+> 1. اسکریپت: لاگین در پروفایل اختصاصی کلکتور و ساخت `runtime/collect-ig-state.json`
+> 2. browse: کروم خودت، اگر پروفایل کلکتور هم به browse وصل شده باشد
+
+- **Script**: follow this file as written.
+- **browse**: follow the browse route below plus `../rozetext/BROWSE-MODE.md`.
+
+### Browse route
+
+1. `browse.status` must list a browser for the collector profile, separate from the page browser. The default Chrome is not it.
+2. If only the page browser is connected, stop here and say so: browse cannot log in, cannot import cookies, and must never run the collector work on the page account. Offer the script route instead.
+3. With a collector browser connected, open `https://www.instagram.com/` and read the handle. It must be `IG_COLLECT_USERNAME` (`hosseinheydarpour`) and must not be `rozetext.ir`.
+4. Wrong handle or a login screen: stop. The user fixes the session in that profile; this skill never types a password.
+5. No `runtime/collect-ig-state.json` is written in this route. Later steps must stay in browse mode on the same collector browser.
+
 ## When to use
 
 For reads that could get an account flagged: bulk profile or post scraping, hashtag and explore walks, follower lists, story views, experiments.

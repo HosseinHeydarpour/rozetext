@@ -5,6 +5,25 @@ description: "Refresh the rozetext dashboard numbers from Instagram's profession
 
 # rozetext-dashboard-data
 
+## Browser mode (ask first)
+
+Ask once, before the first page load, unless the user already chose a route this session:
+
+> با کدوم مسیر بریم؟
+> 1. اسکریپت: پروفایل اختصاصی Chrome، `npm run dashboard:collect`
+> 2. browse: کروم خودت که همین حالا باز است
+
+- **Script**: follow this file as written.
+- **browse**: follow the browse route below plus `../rozetext/BROWSE-MODE.md`, and ignore the script commands.
+
+### Browse route
+
+1. Open `https://www.instagram.com/` and read the handle. It must be `rozetext.ir`.
+2. For each range in 7, 14, 30 and 90, open `https://www.instagram.com/accounts/insights/?timeframe=<range>` once, and click the seven day tabs once for the active-times chart.
+3. Keep the pauses from `Human behaviour` below. Four page loads in total, no range loaded twice.
+4. Read the fields listed in `Data captured` and write `data/insights-account.json` in its current shape: `source`, `fetched_at`, `ranges.<days>` with `timeframe_days`, `fetched_at`, `ready`, `parsed`, `raw`. Read the file first and keep every key you are not updating.
+5. Screenshot each range before leaving it and read the screenshot, as the script route does. Keep the same `runtime/dashboard-<range>.png` names if you keep them.
+
 ## What it does
 
 Opens Instagram's Account insights in the already logged-in Chrome profile, reads the four ranges, and writes them to `data/insights-account.json` for the dashboard. Read-only: it never likes, follows, posts or sends anything.
