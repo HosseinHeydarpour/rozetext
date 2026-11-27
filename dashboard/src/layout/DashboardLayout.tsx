@@ -96,7 +96,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname()
   const router = useRouter()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [contentOpen, setContentOpen] = useState(pathname.startsWith('/content'))
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => ({
+    '/content': pathname.startsWith('/content'),
+    '/settings': pathname.startsWith('/settings'),
+  }))
   const [query, setQuery] = useState('')
   const { snapshot, refresh, refreshing, error } = useSnapshot()
 
@@ -147,14 +150,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <List disablePadding>
           {navItems.map((item) => {
             const selected = isActive(item.to)
-            const open = item.children ? contentOpen : false
+            const open = item.children ? Boolean(openSections[item.to]) : false
             const parentActive = item.children ? inSection(item.to) : selected
             return (
               <Box key={item.to}>
                 <ListItem disablePadding>
                   {item.children ? (
                     <ListItemButton
-                      onClick={() => setContentOpen((value) => !value)}
+                      onClick={() => setOpenSections((current) => ({ ...current, [item.to]: !current[item.to] }))}
                       selected={parentActive}
                       sx={{ px: 1.5, py: 1, mb: 0.5 }}
                     >
