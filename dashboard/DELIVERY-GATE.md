@@ -1,6 +1,6 @@
 # Delivery Gate: rozetext dashboard
 
-Build: `npm run build` in `dashboard/` passes (`next build`, TypeScript included, 0 errors). Runtime: four routes render, both color schemes apply, no console errors.
+Build: `npm run build` in `dashboard/` passes (`next build`, TypeScript included, 0 errors). Runtime: every route under `dashboard/app/` renders, both color schemes apply, no console errors.
 
 ## Design fidelity against the Figma file
 
@@ -63,4 +63,4 @@ Measured in the running app and compared to the Figma node data (`1:4641` dashbo
 - R-21 PASS: light and dark both complete.
 - R-29 PASS: green primary, blue info, grey neutrals; purple is not used in charts.
 
-**Gate status: PASS.** Known gap: the `activeTimes` export is malformed (labels and values transposed), so no active-hours chart is shown until the scraper is fixed.
+**Gate status: PASS.** The active-hours card reads `snapshot.activeTimes` from the fixed per-day export.

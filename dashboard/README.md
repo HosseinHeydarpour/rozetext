@@ -14,29 +14,34 @@ npm start        # serve the production build
 From the repo root:
 
 ```bash
-npm run dashboard:data   # rebuild src/data/snapshot.json from ../data
+npm run dashboard:data   # rebuild src/data/snapshot.json from ../data/exports
 npm run dashboard:dev
 npm run dashboard:build
 ```
 
-`next dev`/`next start` must run from this folder: the API reads `../data/main-database/reels_database.json` relative to the working directory.
+`next dev`/`next start` must run from this folder: the APIs read `../data` relative to the working directory.
 
 ## Routes
 
 | Route | Screen |
 |---|---|
-| `/` | overview: KPIs, views, follows, recent posts |
+| `/` | overview: KPIs, views, follows, recent posts, active hours |
 | `/content` | the exported post table |
-| `/content/analyzer` | reels analyzer: 512 reels, editing, CSV/JSON import, report |
+| `/content/analyzer` | reels analyzer: editing, CSV/JSON import, report |
+| `/content/benchmark` | benchmark accounts and style review |
+| `/content/creator` | creator preview and clip export |
+| `/content/schedule` | hunt plans and publish windows |
 | `/audience` | demographics |
+| `/settings/telegram` | bot groups and posting |
 
-`/api/reels` reads and writes the analyzer database. Writes go through a temp file and a rename, so a crash cannot leave a half-written JSON.
+`/api/reels` reads and writes the analyzer database. Writes go through a temp file and a rename, so a crash cannot leave a half-written JSON. The other screens read through `/api/snapshot`, `/api/benchmark`, `/api/schedule`, `/api/plans`, `/api/telegram` and `/api/clip`.
 
 ## Data
 
 - `src/data/snapshot.json` is generated from `data/exports` by `scripts/build-dashboard-data.mjs`. Rebuild it after every data collection.
 - `../data/main-database/reels_database.json` is the analyzer store, shaped like the desktop app's file: `active_account` plus `accounts[name].items[reelCode]`. It is not generated; the analyzer edits it.
 - `../data/benchmark-accounts/benchmark_accounts.json` feeds `/content/benchmark` through `/api/benchmark`.
+- `../data/content-hunt/plans/<date>.json` feeds `/content/schedule` and `/content/creator` through `/api/schedule` and `/api/plans`.
 - `data/runs/<date>/` holds one folder per collection run. `scripts/sync-latest-run.mjs` copies the newest folder into `data/exports` (meta-suite, audience, insights, dashboard) and leaves anything the run did not include untouched.
 
 ### Where each number comes from
@@ -47,6 +52,9 @@ npm run dashboard:build
 | Audience demographics, cities, countries | `data/exports/audience/audience-demographics.csv` | `meta-audience.mjs` |
 | Content table | `data/exports/content-table.csv` | `meta-content.mjs` |
 | Analyzer | `data/main-database/reels_database.json` | collected once, edited in the analyzer |
+| Benchmark | `data/benchmark-accounts/benchmark_accounts.json` | `scripts/hunt-benchmark-accounts.mjs` and its skill |
+| Schedule, creator | `data/content-hunt/plans/<date>.json` | `scripts/plan-content.mjs` and `/api/plans` |
+| Telegram groups | `runtime/telegram-groups.json` | the bot, when it is added to a group |
 
 `/api/snapshot` serves the current snapshot and `/api/refresh` first runs `scripts/sync-latest-run.mjs` (newest `data/runs/<date>` → `data/exports`), then `build-dashboard-data.mjs`. So the header button picks the latest collection and rebuilds every screen without a redeploy. It does not scrape Instagram: that is `npm run data:collect`, which needs the logged-in browser session.
 
