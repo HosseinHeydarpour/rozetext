@@ -162,12 +162,18 @@ function menu() {
 }
 
 async function tg(method, payload) {
-  const response = await fetch(`${API}/${method}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(method === 'getUpdates' ? 60000 : 20000),
-  })
+  let response
+  try {
+    response = await fetch(`${API}/${method}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(method === 'getUpdates' ? 60000 : 20000),
+    })
+  } catch (error) {
+    const code = error.cause?.code || (error.name === 'TimeoutError' ? 'TIMEOUT' : '') || error.message
+    throw new Error(`${method}: ${code}`)
+  }
   const data = await response.json()
   if (!data.ok) throw new Error(`${method}: ${data.description}`)
   return data.result

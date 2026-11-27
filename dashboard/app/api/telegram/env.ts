@@ -18,6 +18,15 @@ export async function readEnv() {
   return { env, error }
 }
 
+export function telegramError(error: unknown) {
+  const cause = (error as { cause?: { code?: string } }).cause
+  const code = cause?.code ?? (error as Error).name
+  if (['UND_ERR_CONNECT_TIMEOUT', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'AbortError', 'TimeoutError'].includes(code)) {
+    return `اتصال به api.telegram.org برقرار نشد (${code}). VPN یا پروکسی را روشن کن و دوباره امتحان کن.`
+  }
+  return `${(error as Error).message ?? error}${code ? ` (${code})` : ''}`
+}
+
 /** Reject a browser request from another origin; local CLI calls without Origin still work. */
 export function sameOrigin(request: Request) {
   const origin = request.headers.get('origin')

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { readEnv } from '../env'
+import { readEnv, telegramError } from '../env'
 import { readGroups } from '../groups'
 
 export const runtime = 'nodejs'
@@ -64,6 +64,6 @@ export async function POST(request: Request) {
     if (!result.ok) return NextResponse.json({ error: result.description ?? 'تلگرام درخواست را رد کرد.' }, { status: 400 })
     return NextResponse.json({ ok: true, messageId: result.result?.message_id ?? null })
   } catch (error) {
-    return NextResponse.json({ error: String((error as Error).message ?? error) }, { status: 500 })
+    return NextResponse.json({ error: telegramError(error) }, { status: 500 })
   }
 }

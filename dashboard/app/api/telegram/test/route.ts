@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { readEnv, sameOrigin } from '../env'
+import { readEnv, sameOrigin, telegramError } from '../env'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -39,6 +39,6 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({ ok: true, messageId: body.result?.message_id ?? null })
   } catch (error) {
-    return NextResponse.json({ ok: false, error: String((error as Error).message ?? error) }, { status: 500 })
+    return NextResponse.json({ ok: false, error: telegramError(error) }, { status: 500 })
   }
 }

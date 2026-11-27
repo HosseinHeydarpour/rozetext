@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { NextResponse } from 'next/server'
 import { botStatus } from './bot-process'
-import { readEnv, ROOT } from './env'
+import { readEnv, ROOT, telegramError } from './env'
 import { readGroups } from './groups'
 
 export const runtime = 'nodejs'
@@ -26,13 +26,7 @@ async function telegramMe(token: string) {
     if (!body.ok) return { ok: false, error: body.description ?? 'getMe failed' }
     return { ok: true, username: body.result?.username ?? '', name: body.result?.first_name ?? '' }
   } catch (error) {
-    const aborted = (error as Error).name === 'AbortError'
-    return {
-      ok: false,
-      error: aborted
-        ? 'بررسی اتصال به تلگرام در ۶ ثانیه جواب نداد. توکن ست است؛ با ارسال پیام تست دوباره بررسی کن.'
-        : String((error as Error).message ?? error),
-    }
+    return { ok: false, error: telegramError(error) }
   }
 }
 
