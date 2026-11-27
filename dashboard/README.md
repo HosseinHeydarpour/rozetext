@@ -19,6 +19,8 @@ npm run dashboard:dev
 npm run dashboard:build
 ```
 
+Or double-click `rozetext.cmd` in the repo root: it starts the dashboard and opens `http://localhost:3000` once the server answers. A second run just opens the page.
+
 `next dev`/`next start` must run from this folder: the APIs read `../data` relative to the working directory.
 
 ## Routes

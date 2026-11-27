@@ -41,6 +41,7 @@ Read `docs/ARCHITECTURE.md` before structural changes. Read `dashboard/DESIGN.md
 ## Commands
 
 ```
+rozetext.cmd             # double-click: start the dashboard and open it
 npm run dashboard:dev    # dashboard on localhost:3000
 npm run dashboard:build  # type-check + production build
 npm run dashboard:data   # rebuild the dashboard snapshot from data/exports

@@ -109,6 +109,7 @@ API، همه زیر `dashboard/app/api`:
 
 | دستور | کار |
 |---|---|
+| `rozetext.cmd` (دابل‌کلیک) | اجرای داشبورد و باز کردن مرورگر وقتی پاسخ داد |
 | `npm run dashboard:dev` | داشبورد روی `localhost:3000` |
 | `npm run dashboard:build` | بیلد production داشبورد |
 | `npm run dashboard:data` | ساخت snapshot از `data/exports` |
