@@ -34,7 +34,7 @@ Or double-click `rozetext.cmd` in the repo root: it starts the dashboard and ope
 | `/content/creator` | creator preview and clip export |
 | `/content/schedule` | hunt plans and publish windows |
 | `/audience` | demographics |
-| `/settings/telegram` | bot controls, groups and posting |
+| `/settings/telegram` | bot controls, live log, groups and posting |
 
 `/api/reels` reads and writes the analyzer database. Writes go through a temp file and a rename, so a crash cannot leave a half-written JSON. The other screens read through `/api/snapshot`, `/api/benchmark`, `/api/schedule`, `/api/plans`, `/api/telegram` and `/api/clip`.
 

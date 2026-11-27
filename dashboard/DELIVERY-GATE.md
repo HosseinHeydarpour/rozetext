@@ -72,3 +72,13 @@ Measured in the running app and compared to the Figma node data (`1:4641` dashbo
 - Mobile PASS: 390 px, no horizontal overflow; the three control buttons are 44 px and full width.
 - Dark scheme PASS: the card uses the theme tokens; no broken contrast in the dark screenshot.
 - Console PASS: no console errors on `/settings/telegram` after reload.
+
+## Telegram live log (2026-11-27)
+
+- Live polling PASS: `/api/telegram/log` returned the event list; a `text` event turned the chip to «در حال اجرا», and a `done` event removed it within one 1.5 s poll.
+- Session PASS: the card showed `ses_telegram` and switched to the event's session (`ses_live_test` in the simulation).
+- Auto-scroll PASS: after new events the log box satisfied `scrollTop + clientHeight = scrollHeight`.
+- Empty state PASS: with no event file the card showed «هنوز اجرایی ثبت نشده» and «—» for the session.
+- Mobile PASS: 390 px, no horizontal overflow; the log panel is 310×220.
+- Dark scheme PASS: card, panel and log text keep contrast in the dark screenshot.
+- Telegram API was unreachable during this check (`UND_ERR_CONNECT_TIMEOUT`), so the bot's own OpenCode event stream was not exercised end to end; the dashboard side was tested with the same JSONL shape. A real command will populate it when the connection is back.

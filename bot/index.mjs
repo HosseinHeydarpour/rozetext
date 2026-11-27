@@ -15,8 +15,25 @@ if (!TOKEN) {
   process.exit(1)
 }
 
+let session = process.env.OPENCODE_SESSION?.trim() || 'ses_telegram'
+let title = sessionTitle()
+
 const BOT_STATE = path.join(ROOT, 'runtime', 'telegram-bot.json')
+const EVENTS_FILE = path.join(ROOT, 'runtime', 'telegram-events.jsonl')
 const BOT_STARTED_AT = new Date().toISOString()
+
+function logEvent(kind, text, sessionId = session) {
+  try {
+    fs.mkdirSync(path.dirname(EVENTS_FILE), { recursive: true })
+    try {
+      if (fs.statSync(EVENTS_FILE).size > 1024 * 1024) fs.renameSync(EVENTS_FILE, `${EVENTS_FILE}.1`)
+    } catch {}
+    fs.appendFileSync(
+      EVENTS_FILE,
+      `${JSON.stringify({ at: new Date().toISOString(), session: sessionId, kind, text: String(text ?? '').slice(0, 800) })}\n`,
+    )
+  } catch {}
+}
 
 function saveBotState() {
   fs.mkdirSync(path.dirname(BOT_STATE), { recursive: true })
@@ -26,6 +43,7 @@ function saveBotState() {
 }
 
 function clearBotState() {
+  logEvent('bot_stopped', 'ربات خاموش شد')
   try {
     const state = JSON.parse(fs.readFileSync(BOT_STATE, 'utf8'))
     if (state.pid === process.pid) fs.rmSync(BOT_STATE, { force: true })
@@ -56,6 +74,7 @@ try {
 } catch {}
 
 saveBotState()
+logEvent('bot_starting', 'ربات در حال اتصال', session)
 process.on('exit', clearBotState)
 process.on('SIGINT', () => process.exit(0))
 process.on('SIGTERM', () => process.exit(0))
@@ -95,9 +114,6 @@ function removeGroup(id) {
   if (!id) return
   writeGroups(loadGroups().filter((group) => String(group.id) !== String(id)))
 }
-
-let session = process.env.OPENCODE_SESSION?.trim() || 'ses_telegram'
-let title = sessionTitle()
 
 function sessionTitle() {
   const now = new Date()
@@ -176,15 +192,40 @@ async function say(chat, text) {
   if (parts.length > 5) await tg('sendMessage', { chat_id: chat, text: 'جواب بلندتر بود؛ ادامه‌اش را در اپ ببین.' })
 }
 
-function runOpencode(prompt) {
+const ANSI_RE = /\u001b\[[0-9;]*m/g
+const cleanLine = (line) => line.replace(ANSI_RE, '').trim()
+
+function streamLine(line, runSession) {
+  const clean = cleanLine(line)
+  if (!clean) return
+  if (!clean.startsWith('{')) return logEvent('stdout', clean, runSession)
+  try {
+    const event = JSON.parse(clean)
+    const kind = typeof event.type === 'string' && event.type ? event.type : 'event'
+    const text =
+      typeof event.part?.text === 'string'
+        ? event.part.text
+        : typeof event.part?.tool === 'string'
+          ? event.part.tool
+          : typeof event.message === 'string'
+            ? event.message
+            : kind
+    logEvent(kind, text, runSession)
+  } catch {
+    logEvent('stdout', clean, runSession)
+  }
+}
+
+function runOpencode(prompt, runSession, runTitle) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       CLI,
-      ['run', '--session', session, '--auto', '--model', MODEL, '--format', 'json', '--title', title, prompt],
+      ['run', '--session', runSession, '--auto', '--model', MODEL, '--format', 'json', '--title', runTitle, prompt],
       { cwd: ROOT, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
     )
     let stdout = ''
     let stderr = ''
+    let tail = ''
     const timer = setTimeout(() => child.kill(), TIMEOUT)
     timer.unref()
 
@@ -192,13 +233,22 @@ function runOpencode(prompt) {
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', (chunk) => {
       stdout += chunk
+      tail += chunk
+      const lines = tail.split('\n')
+      tail = lines.pop() ?? ''
+      for (const line of lines) streamLine(line, runSession)
     })
     child.stderr.on('data', (chunk) => {
       stderr += chunk
+      for (const line of chunk.split('\n')) {
+        const clean = cleanLine(line)
+        if (clean) logEvent('stderr', clean, runSession)
+      }
     })
     child.on('error', reject)
     child.on('close', (code) => {
       clearTimeout(timer)
+      if (tail.trim()) streamLine(tail, runSession)
       const texts = []
       for (const line of stdout.split('\n')) {
         if (!line.startsWith('{')) continue
@@ -208,7 +258,7 @@ function runOpencode(prompt) {
         } catch {}
       }
       if (code === 0) return resolve(texts.join('\n\n') || 'پاسخی برنگشت.')
-      const clean = stderr.replace(/\u001b\[[0-9;]*m/g, '').trim()
+      const clean = stderr.replace(ANSI_RE, '').trim()
       reject(new Error(clean || `opencode با کد ${code} بست.`))
     })
   })
@@ -234,29 +284,39 @@ function pump() {
 }
 
 async function work(chat, prompt) {
-  const note = await tg('sendMessage', { chat_id: chat, text: 'در حال اجرا' })
+  const runSession = session
+  const runTitle = title
+  logEvent('started', 'شروع اجرا', runSession)
   const started = Date.now()
-  const beat = setInterval(() => {
-    const minutes = Math.round((Date.now() - started) / 60000)
-    tg('editMessageText', {
-      chat_id: chat,
-      message_id: note.message_id,
-      text: `در حال اجرا، ${minutes} دقیقه`,
-    }).catch(() => {})
-  }, 120000)
-  beat.unref()
+  let note = null
+  let beat = null
 
   try {
-    await say(chat, await runOpencode(prompt))
+    note = await tg('sendMessage', { chat_id: chat, text: 'در حال اجرا' })
+    beat = setInterval(() => {
+      const minutes = Math.round((Date.now() - started) / 60000)
+      tg('editMessageText', {
+        chat_id: chat,
+        message_id: note.message_id,
+        text: `در حال اجرا، ${minutes} دقیقه`,
+      }).catch(() => {})
+    }, 120000)
+    beat.unref()
+
+    await say(chat, await runOpencode(prompt, runSession, runTitle))
     await tg('deleteMessage', { chat_id: chat, message_id: note.message_id }).catch(() => {})
+    logEvent('done', 'اجرا تمام شد', runSession)
   } catch (error) {
-    await tg('editMessageText', {
-      chat_id: chat,
-      message_id: note.message_id,
-      text: `اجرا نشد: ${error.message}`.slice(0, 4000),
-    }).catch(() => {})
+    if (note) {
+      await tg('editMessageText', {
+        chat_id: chat,
+        message_id: note.message_id,
+        text: `اجرا نشد: ${error.message}`.slice(0, 4000),
+      }).catch(() => {})
+    }
+    logEvent('run_error', error.message, runSession)
   } finally {
-    clearInterval(beat)
+    if (beat) clearInterval(beat)
   }
 }
 
@@ -301,6 +361,7 @@ async function handle(update) {
       session = `ses_telegram_${Date.now().toString(36)}`
       title = sessionTitle()
       pending.delete(chat)
+      logEvent('session', 'سشن تازه', session)
       return answer('سشن تازه ساخته شد.')
     }
     const skill = data.slice(3)
@@ -328,6 +389,7 @@ async function handle(update) {
   if (text.startsWith('/new')) {
     session = `ses_telegram_${Date.now().toString(36)}`
     title = sessionTitle()
+    logEvent('session', 'سشن تازه', session)
     return say(chat, 'سشن تازه ساخته شد.')
   }
   if (text.startsWith('/id')) return say(chat, chat)
@@ -348,6 +410,8 @@ async function handle(update) {
     ? `${limit} ${style} Follow the "${skill}" skill for this request:\n\n${text}`
     : `${limit} ${style}\n\n${text}`
 
+  logEvent('received', text.slice(0, 300))
+  logEvent('queued', skill ? `اسکیل ${skill}` : 'بدون اسکیل')
   queue.push(() => work(chat, prompt))
   pump()
 }
@@ -374,7 +438,15 @@ async function poll() {
   }
 }
 
-const me = await tg('getMe')
+let me
+try {
+  me = await tg('getMe')
+} catch (error) {
+  console.error(error)
+  logEvent('run_error', `اتصال به تلگرام نشد: ${error.cause?.code || error.message}`, session)
+  process.exit(1)
+}
+logEvent('bot_started', 'ربات وصل شد', session)
 console.log(`@${me.username} up, ${available.length} skills, session ${session}`)
 
 if (!OWNER) {

@@ -76,7 +76,9 @@ The reel-audio card prefills a reel link from `data/main-database/reels_database
 
 ## Settings
 
-`/settings/telegram` reads the bot catalog from `bot/skills.mjs` and the token state from `.env` through `/api/telegram` (the token value is never returned; it only calls Telegram `getMe` to prove the connection). It lists each skill with its label, summary, when-to-run line and steps, plus the `npm run bot` command. It also controls the bot process: start and stop through `/api/telegram/bot` (PID in `runtime/telegram-bot.json`, log in `runtime/telegram-bot.log`) and a test message through `/api/telegram/test`. The status chip reads the process, not only the token. The section holds only this screen for now.
+`/settings/telegram` reads the bot catalog from `bot/skills.mjs` and the token state from `.env` through `/api/telegram` (the token value is never returned; it only calls Telegram `getMe` to prove the connection). It lists each skill with its label, summary, when-to-run line and steps, plus the `npm run bot` command. It also controls the bot process: start and stop through `/api/telegram/bot` (PID in `runtime/telegram-bot.json`, process log in `runtime/telegram-bot.log`) and a test message through `/api/telegram/test`. The status chip reads the process, not only the token.
+
+The live log card reads `runtime/telegram-events.jsonl` through `/api/telegram/log` every 1.5 seconds. It shows the last OpenCode session next to the log, marks a running command with a «در حال اجرا» chip, and auto-scrolls the log box to the newest line. Each event is a time, a kind label and its text; the session id stays selectable. The section holds only this screen for now.
 
 ## Schedule screen
 

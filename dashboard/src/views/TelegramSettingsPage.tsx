@@ -41,6 +41,45 @@ interface TelegramResponse {
   command: string
 }
 
+interface LogEvent {
+  at: string
+  session: string
+  kind: string
+  text: string
+}
+
+interface LogResponse {
+  session: string | null
+  running: boolean
+  events: LogEvent[]
+  updatedAt: string | null
+}
+
+const LOG_KINDS: Record<string, { label: string; color: string }> = {
+  received: { label: 'پیام', color: 'text.secondary' },
+  queued: { label: 'صف', color: 'text.secondary' },
+  started: { label: 'شروع', color: 'primary.main' },
+  text: { label: 'متن', color: 'text.primary' },
+  tool: { label: 'ابزار', color: 'info.main' },
+  stdout: { label: 'خروجی', color: 'text.secondary' },
+  stderr: { label: 'خطا', color: 'warning.main' },
+  error: { label: 'خطا', color: 'error.main' },
+  run_error: { label: 'خطا', color: 'error.main' },
+  done: { label: 'پایان', color: 'success.main' },
+  session: { label: 'سشن', color: 'text.secondary' },
+  bot_starting: { label: 'اتصال', color: 'text.secondary' },
+  bot_started: { label: 'ربات', color: 'success.main' },
+  bot_stopped: { label: 'ربات', color: 'text.disabled' },
+}
+
+const logKind = (kind: string) => LOG_KINDS[kind] ?? { label: kind, color: 'text.secondary' }
+
+const clock = (value: string) => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+}
+
 export default function TelegramSettingsPage() {
   const [data, setData] = useState<TelegramResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +91,10 @@ export default function TelegramSettingsPage() {
   const [botBusy, setBotBusy] = useState<'start' | 'stop' | null>(null)
   const [testing, setTesting] = useState(false)
   const [botNotice, setBotNotice] = useState<{ severity: 'success' | 'error'; message: string } | null>(null)
+  const [log, setLog] = useState<LogResponse | null>(null)
+  const [logError, setLogError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const logRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     fetch('/api/telegram', { cache: 'no-store' })
@@ -63,6 +105,35 @@ export default function TelegramSettingsPage() {
       })
       .catch((cause) => setError(String((cause as Error).message ?? cause)))
   }, [])
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const response = await fetch('/api/telegram/log', { cache: 'no-store' })
+        if (!response.ok) throw new Error('دریافت گزارش ناموفق بود.')
+        const body = (await response.json()) as LogResponse
+        if (active) {
+          setLog(body)
+          setLogError(null)
+        }
+      } catch {
+        if (active) setLogError('اتصال به گزارش قطع شد؛ دوباره تلاش می‌شود.')
+      }
+    }
+    void load()
+    const timer = setInterval(() => void load(), 1500)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [])
+
+  useEffect(() => {
+    const element = logRef.current
+    if (element) element.scrollTop = element.scrollHeight
+  }, [log?.events.length, log?.running])
 
   const send = async () => {
     setSending(true)
@@ -262,6 +333,80 @@ export default function TelegramSettingsPage() {
                   {botNotice.message}
                 </Alert>
               ) : null}
+            </Stack>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="گزارش زنده"
+            subheader="آخرین دستورها و خروجی OpenCode؛ هر ۱.۵ ثانیه تازه می‌شود."
+            action={log?.running ? <Chip size="small" color="success" label="در حال اجرا" /> : null}
+          />
+          <CardContent sx={{ pt: 0 }}>
+            <Stack spacing={1.5}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <Typography variant="caption" color="text.secondary">
+                  سشن
+                </Typography>
+                <Typography variant="caption" dir="ltr" sx={{ fontFamily: 'monospace', wordBreak: 'break-all', userSelect: 'text' }}>
+                  {log?.session ?? '—'}
+                </Typography>
+              </Stack>
+
+              <Box
+                ref={logRef}
+                role="log"
+                aria-label="گزارش زندهٔ ربات"
+                tabIndex={0}
+                sx={{
+                  height: { xs: 220, sm: 300 },
+                  overflowY: 'auto',
+                  border: 1,
+                  borderColor: 'divider',
+                  borderRadius: 1.5,
+                  bgcolor: 'action.hover',
+                  p: 1.5,
+                  '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+                }}
+              >
+                {log === null ? (
+                  <Typography variant="caption" color="text.secondary">
+                    در حال خواندن…
+                  </Typography>
+                ) : log.events.length === 0 ? (
+                  <Typography variant="caption" color="text.secondary">
+                    هنوز اجرایی ثبت نشده. یک دستور به ربات بفرست.
+                  </Typography>
+                ) : (
+                  log.events.map((event, index) => {
+                    const kind = logKind(event.kind)
+                    return (
+                      <Box
+                        key={`${event.at}-${index}`}
+                        dir="ltr"
+                        sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', py: 0.25 }}
+                      >
+                        <Box component="span" sx={{ fontFamily: 'monospace', fontSize: 11, color: 'text.disabled', flexShrink: 0, pt: 0.25 }}>
+                          {clock(event.at)}
+                        </Box>
+                        <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: kind.color, flexShrink: 0, pt: 0.25 }}>
+                          {kind.label}
+                        </Box>
+                        <Box
+                          component="span"
+                          dir="auto"
+                          sx={{ fontSize: 12, lineHeight: 1.9, whiteSpace: 'pre-wrap', wordBreak: 'break-word', minWidth: 0 }}
+                        >
+                          {event.text}
+                        </Box>
+                      </Box>
+                    )
+                  })
+                )}
+              </Box>
+
+              {logError ? <Alert severity="warning">{logError}</Alert> : null}
             </Stack>
           </CardContent>
         </Card>
