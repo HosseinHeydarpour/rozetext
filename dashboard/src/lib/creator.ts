@@ -172,7 +172,7 @@ function drawBackground(ctx: CanvasRenderingContext2D, settings: CreatorSettings
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
 }
 
-function drawSafeArea(ctx: CanvasRenderingContext2D, safe: SafeArea) {
+export function drawSafeArea(ctx: CanvasRenderingContext2D, safe: SafeArea) {
   ctx.save()
   ctx.strokeStyle = 'rgba(255, 60, 60, 0.55)'
   ctx.setLineDash([24, 18])
@@ -240,7 +240,7 @@ export const downloadBlob = (blob: Blob, fileName: string) => {
   setTimeout(() => URL.revokeObjectURL(link.href), 4000)
 }
 
-export function drawPost(ctx: CanvasRenderingContext2D, settings: CreatorSettings, options: DrawOptions = {}) {
+export function drawTextLayer(ctx: CanvasRenderingContext2D, settings: CreatorSettings) {
   const theme = THEMES[settings.mode]
   const isCover = settings.kind === 'cover'
   const family = isCover ? 'IRTitr' : theme.font
@@ -250,10 +250,6 @@ export function drawPost(ctx: CanvasRenderingContext2D, settings: CreatorSetting
   const textColor = settings.textColor || (isCover ? theme.coverText : theme.text)
   const textOpacity = isCover ? theme.coverTextOpacity : theme.textOpacity
   const boxHighlight = settings.highlight === 'box'
-
-  ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
-  if (options.backgroundImage?.complete) ctx.drawImage(options.backgroundImage, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
-  else drawBackground(ctx, settings)
 
   ctx.save()
   ctx.font = `${weight} ${fontSize}px ${family}`
@@ -347,5 +343,138 @@ export function drawPost(ctx: CanvasRenderingContext2D, settings: CreatorSetting
 
   ctx.restore()
   ctx.globalAlpha = 1
-  if (settings.showSafeArea && options.preview !== false) drawSafeArea(ctx, safeArea)
+}
+
+export function drawPost(ctx: CanvasRenderingContext2D, settings: CreatorSettings, options: DrawOptions = {}) {
+  ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+  if (options.backgroundImage?.complete) ctx.drawImage(options.backgroundImage, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+  else drawBackground(ctx, settings)
+  drawTextLayer(ctx, settings)
+  if (settings.showSafeArea && options.preview !== false) drawSafeArea(ctx, settings.safeArea)
+}
+
+export function renderTextLayer(settings: CreatorSettings) {
+  const canvas = document.createElement('canvas')
+  canvas.width = CANVAS_WIDTH
+  canvas.height = CANVAS_HEIGHT
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('canvas 2d در دسترس نیست')
+  drawTextLayer(context, settings)
+  return canvas
+}
+
+export type TextAnimation =
+  | 'fade-up'
+  | 'fade-down'
+  | 'scale-in'
+  | 'zoom-out'
+  | 'blur-in'
+  | 'wipe-right'
+  | 'wipe-up'
+  | 'slide-right'
+  | 'lines'
+  | 'shine'
+
+export const TEXT_ANIMATIONS: { id: TextAnimation; label: string; hint: string }[] = [
+  { id: 'fade-up', label: 'محو از پایین', hint: 'آرام از پایین بالا می‌آید؛ امن و خوانا.' },
+  { id: 'fade-down', label: 'محو از بالا', hint: 'از بالای کادر پایین می‌آید؛ مناسب هوک کوتاه.' },
+  { id: 'scale-in', label: 'بزرگ‌شدن آرام', hint: 'از ۹۲٪ به اندازهٔ اصلی می‌رسد؛ تمرکز روی جمله.' },
+  { id: 'zoom-out', label: 'کوچک‌شدن آرام', hint: 'از بزرگ به اندازهٔ اصلی می‌نشیند؛ شروع پرقدرت.' },
+  { id: 'blur-in', label: 'از محو به واضح', hint: 'متن از تاری به واضح می‌رسد؛ حس سینمایی.' },
+  { id: 'wipe-right', label: 'پرده از راست', hint: 'متن از سمت راست باز می‌شود؛ هم‌جهت فارسی.' },
+  { id: 'wipe-up', label: 'پرده از پایین', hint: 'متن از پایین کادر بالا می‌آید.' },
+  { id: 'slide-right', label: 'ورود از راست', hint: 'کل متن از راست سُر می‌خورد؛ سریع و تمیز.' },
+  { id: 'lines', label: 'خط‌به‌خط', hint: 'خطوط با فاصلهٔ کوتاه ظاهر می‌شوند؛ مناسب متن چندخطی.' },
+  { id: 'shine', label: 'درخشش', hint: 'یک نور روی متن می‌گذرد؛ برای ثانیهٔ اول.' },
+]
+
+const ANIMATION_EASE = (value: number) => 1 - (1 - clamp(value, 0, 1)) ** 3
+
+/** Draw the transparent text layer over the video with one entrance animation. */
+export function drawTextAnimation(
+  ctx: CanvasRenderingContext2D,
+  layer: HTMLCanvasElement,
+  animation: TextAnimation,
+  progress: number,
+) {
+  const t = clamp(progress, 0, 1)
+  const eased = ANIMATION_EASE(t)
+  ctx.save()
+
+  switch (animation) {
+    case 'fade-up':
+      ctx.globalAlpha = eased
+      ctx.drawImage(layer, 0, (1 - eased) * 90)
+      break
+    case 'fade-down':
+      ctx.globalAlpha = eased
+      ctx.drawImage(layer, 0, -(1 - eased) * 90)
+      break
+    case 'scale-in':
+    case 'zoom-out': {
+      const scale = animation === 'scale-in' ? 0.92 + 0.08 * eased : 1.14 - 0.14 * eased
+      ctx.globalAlpha = eased
+      ctx.translate(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2)
+      ctx.scale(scale, scale)
+      ctx.translate(-CANVAS_WIDTH / 2, -CANVAS_HEIGHT / 2)
+      ctx.drawImage(layer, 0, 0)
+      break
+    }
+    case 'blur-in':
+      ctx.globalAlpha = eased
+      ctx.filter = `blur(${(1 - eased) * 16}px)`
+      ctx.drawImage(layer, 0, 0)
+      break
+    case 'wipe-right':
+      ctx.beginPath()
+      ctx.rect(CANVAS_WIDTH * (1 - eased), 0, CANVAS_WIDTH * eased, CANVAS_HEIGHT)
+      ctx.clip()
+      ctx.drawImage(layer, 0, 0)
+      break
+    case 'wipe-up':
+      ctx.beginPath()
+      ctx.rect(0, CANVAS_HEIGHT * (1 - eased), CANVAS_WIDTH, CANVAS_HEIGHT * eased)
+      ctx.clip()
+      ctx.drawImage(layer, 0, 0)
+      break
+    case 'slide-right':
+      ctx.globalAlpha = eased
+      ctx.drawImage(layer, (1 - eased) * 180, 0)
+      break
+    case 'lines': {
+      const bands = 12
+      const bandHeight = CANVAS_HEIGHT / bands
+      for (let index = 0; index < bands; index += 1) {
+        const start = index * 0.035
+        const bandProgress = ANIMATION_EASE((t - start) / 0.55)
+        if (bandProgress <= 0) continue
+        ctx.globalAlpha = bandProgress
+        const y = index * bandHeight
+        ctx.drawImage(layer, 0, y, CANVAS_WIDTH, bandHeight, 0, y + (1 - bandProgress) * 26, CANVAS_WIDTH, bandHeight)
+      }
+      break
+    }
+    case 'shine': {
+      ctx.drawImage(layer, 0, 0)
+      const sweep = (t - 0.15) / 0.7
+      if (sweep > 0 && sweep < 1.15) {
+        const x = -CANVAS_WIDTH * 0.4 + sweep * CANVAS_WIDTH * 1.8
+        const gradient = ctx.createLinearGradient(x - 220, 0, x + 220, CANVAS_HEIGHT)
+        gradient.addColorStop(0, 'rgba(255,255,255,0)')
+        gradient.addColorStop(0.5, 'rgba(255,255,255,0.55)')
+        gradient.addColorStop(1, 'rgba(255,255,255,0)')
+        ctx.save()
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.globalAlpha = 0.5
+        ctx.fillStyle = gradient
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+        ctx.restore()
+      }
+      break
+    }
+    default:
+      ctx.drawImage(layer, 0, 0)
+  }
+
+  ctx.restore()
 }

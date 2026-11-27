@@ -12,6 +12,7 @@ import {
   Divider,
   FormControlLabel,
   Grid,
+  MenuItem,
   Slider,
   Stack,
   Switch,
@@ -26,7 +27,28 @@ import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded'
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded'
 import MovieRoundedIcon from '@mui/icons-material/MovieRounded'
 import FolderRoundedIcon from '@mui/icons-material/FolderRounded'
-import { BACKGROUNDS, CANVAS_HEIGHT, CANVAS_WIDTH, COVER_FONT, COVER_OFFSET, DEFAULT_SAFE_AREA, THEMES, drawPost, deriveHook, renderPostBlob, type CreatorKind, type CreatorMode, type CreatorSettings, type HighlightEffect, type SafeArea } from '@/lib/creator'
+import {
+  BACKGROUNDS,
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  COVER_FONT,
+  COVER_OFFSET,
+  DEFAULT_SAFE_AREA,
+  TEXT_ANIMATIONS,
+  THEMES,
+  drawPost,
+  drawSafeArea,
+  drawTextAnimation,
+  deriveHook,
+  renderPostBlob,
+  renderTextLayer,
+  type CreatorKind,
+  type CreatorMode,
+  type CreatorSettings,
+  type HighlightEffect,
+  type SafeArea,
+  type TextAnimation,
+} from '@/lib/creator'
 import { canPickFolder, clearOutputFolder, ensureOutputFolder, getOutputFolderName, pickOutputFolder, saveFile } from '@/lib/output'
 
 const STORAGE_KEY = 'rozetext-creator'
@@ -52,10 +74,25 @@ interface StoredSettings {
   fitInside: boolean
 }
 
+interface CreatorVideo {
+  file: string
+  label: string
+  title: string
+  duration: number
+  width: number
+  height: number
+  source_url: string
+  author: string
+}
+
 export default function CreatorPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
   const imageRef = useRef<HTMLImageElement | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const textLayerRef = useRef<HTMLCanvasElement | null>(null)
+  const animationStartRef = useRef(0)
+  const exportingRef = useRef(false)
 
   const [settings, setSettings] = useState<CreatorSettings>({
     mode: 'dark',
@@ -86,6 +123,18 @@ export default function CreatorPage() {
   const [outputFolder, setOutputFolder] = useState<string | null>(null)
   const [folderSupported, setFolderSupported] = useState(false)
   const [prefilled, setPrefilled] = useState<{ date: string; shortcode: string; window?: string } | null>(null)
+  const [editor, setEditor] = useState<'post' | 'video'>('post')
+  const [videos, setVideos] = useState<CreatorVideo[]>([])
+  const [videoFile, setVideoFile] = useState('')
+  const [animation, setAnimation] = useState<TextAnimation>('fade-up')
+  const [clipSeconds, setClipSeconds] = useState(8)
+  const [scrim, setScrim] = useState(0.3)
+  const [videoReady, setVideoReady] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [videoNote, setVideoNote] = useState<{ severity: 'success' | 'info' | 'error'; message: string } | null>(null)
+  const settingsRef = useRef(settings)
+  const animationRef = useRef<TextAnimation>('fade-up')
+  const scrimRef = useRef(0.3)
 
   const theme = THEMES[settings.mode]
 
@@ -205,12 +254,95 @@ export default function CreatorPage() {
   }, [settings.backgroundImage])
 
   useEffect(() => {
+    settingsRef.current = settings
+  }, [settings])
+
+  useEffect(() => {
+    animationRef.current = animation
+  }, [animation])
+
+  useEffect(() => {
+    scrimRef.current = scrim
+  }, [scrim])
+
+  useEffect(() => {
+    fetch('/creator/videos/manifest.json', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : { videos: [] }))
+      .then((body: { videos?: CreatorVideo[] }) => {
+        const list = Array.isArray(body.videos) ? body.videos : []
+        setVideos(list)
+        setVideoFile((current) => (list.some((video) => video.file === current) ? current : list[0]?.file ?? ''))
+      })
+      .catch(() => setVideos([]))
+  }, [])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    if (editor !== 'video' || !videoFile) {
+      video.pause()
+      return
+    }
+    setVideoReady(false)
+    video.load()
+    const loaded = () => {
+      setVideoReady(true)
+      animationStartRef.current = performance.now()
+      void video.play().catch(() => {})
+    }
+    const failed = () => {
+      setVideoReady(false)
+      setVideoNote({ severity: 'error', message: 'این ویدیو باز نشد؛ فایلش را در پوشهٔ ویدیوها چک کن.' })
+    }
+    video.addEventListener('loadeddata', loaded, { once: true })
+    video.addEventListener('error', failed, { once: true })
+    if (video.readyState >= 2) loaded()
+    return () => {
+      video.removeEventListener('loadeddata', loaded)
+      video.removeEventListener('error', failed)
+    }
+  }, [editor, videoFile])
+
+  useEffect(() => {
+    if (editor !== 'video') return
+    textLayerRef.current = renderTextLayer(settings)
+  }, [editor, settings, ready])
+
+  useEffect(() => {
+    if (editor !== 'video' || !videoReady) return
+    let frame = 0
+    const tick = () => {
+      const canvas = canvasRef.current
+      const video = videoRef.current
+      const context = canvas?.getContext('2d')
+      if (canvas && video && context && video.readyState >= 2 && video.videoWidth) {
+        const scale = Math.max(CANVAS_WIDTH / video.videoWidth, CANVAS_HEIGHT / video.videoHeight)
+        const width = video.videoWidth * scale
+        const height = video.videoHeight * scale
+        context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+        context.drawImage(video, (CANVAS_WIDTH - width) / 2, (CANVAS_HEIGHT - height) / 2, width, height)
+        context.fillStyle = `rgba(0, 0, 0, ${scrimRef.current})`
+        context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
+        if (textLayerRef.current) {
+          const progress = (performance.now() - animationStartRef.current) / 900
+          drawTextAnimation(context, textLayerRef.current, animationRef.current, progress)
+        }
+        if (settingsRef.current.showSafeArea && !exportingRef.current) drawSafeArea(context, settingsRef.current.safeArea)
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [editor, videoReady])
+
+  useEffect(() => {
     if (!canvasRef.current) return
+    if (editor === 'video') return
     const context = canvasRef.current.getContext('2d')
     if (!context) return
     if (!ready) return
     drawPost(context, settings, { backgroundImage: imageRef.current })
-  }, [settings, ready, backgroundVersion])
+  }, [settings, ready, backgroundVersion, editor])
 
   const patch = (values: Partial<CreatorSettings>) => setSettings((current) => ({ ...current, ...values }))
 
@@ -302,6 +434,64 @@ export default function CreatorPage() {
     })
   }
 
+  const selectedVideo = videos.find((video) => video.file === videoFile) ?? null
+  const selectedAnimation = TEXT_ANIMATIONS.find((item) => item.id === animation)
+
+  const replayVideo = () => {
+    animationStartRef.current = performance.now()
+    const video = videoRef.current
+    if (video) {
+      video.currentTime = 0
+      void video.play().catch(() => {})
+    }
+  }
+
+  const exportVideo = async () => {
+    const canvas = canvasRef.current
+    const video = videoRef.current
+    if (!canvas || !video || !videoFile || exporting) return
+    setExporting(true)
+    setVideoNote({ severity: 'info', message: 'در حال ضبط؛ این تب را نبند.' })
+    exportingRef.current = true
+    try {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      video.currentTime = 0
+      await video.play().catch(() => {})
+      animationStartRef.current = performance.now()
+      const stream = canvas.captureStream(30)
+      const mime = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1') ? 'video/mp4;codecs=avc1' : 'video/webm;codecs=vp9'
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 })
+      const chunks: BlobPart[] = []
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) chunks.push(event.data)
+      }
+      const stopped = new Promise<void>((resolve) => {
+        recorder.onstop = () => resolve()
+      })
+      recorder.start()
+      await new Promise((resolve) => setTimeout(resolve, clipSeconds * 1000))
+      recorder.stop()
+      await stopped
+      stream.getTracks().forEach((track) => track.stop())
+      const blob = new Blob(chunks, { type: mime })
+      if (!blob.size) throw new Error('خروجی خالی شد؛ دوباره امتحان کن.')
+      const extension = mime.includes('mp4') ? 'mp4' : 'webm'
+      const target = await saveFile(blob, `rozetext-video-${Date.now()}.${extension}`)
+      setVideoNote({
+        severity: 'success',
+        message:
+          target === 'folder'
+            ? `ویدیو ${extension.toUpperCase()} در پوشهٔ انتخابی ذخیره شد.`
+            : `ویدیو ${extension.toUpperCase()} آماده شد؛ در پنجرهٔ ذخیره، محل را انتخاب کن.`,
+      })
+    } catch (cause) {
+      setVideoNote({ severity: 'error', message: String((cause as Error).message ?? cause) })
+    } finally {
+      exportingRef.current = false
+      setExporting(false)
+    }
+  }
+
   const previewScale = 0.36
   const meta = useMemo(
     () => [
@@ -321,7 +511,7 @@ export default function CreatorPage() {
               محتوا ساز
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              پست ۱۰۸۰×۱۹۲۰ برای ریلز و کاور؛ خروجی PNG با همان چیدمانی که می‌بینی.
+              پست آمادهٔ اینستاگرام: متن، رنگ و جای‌گذاری؛ در مود ویدیو هم پس‌زمینهٔ خام، انیمیشن متن و خروجی MP4.
             </Typography>
             {prefilled ? (
               <Alert severity="success" icon={false} sx={{ mt: 1.5, py: 0.5 }}>
@@ -329,7 +519,24 @@ export default function CreatorPage() {
               </Alert>
             ) : null}
           </Box>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={editor}
+              onChange={(_, value: 'post' | 'video' | null) => {
+                if (!value) return
+                setEditor(value)
+                if (value === 'video' && settings.kind !== 'cover') switchKind('cover')
+              }}
+            >
+              <ToggleButton value="post" sx={{ px: 2, fontSize: 12 }}>
+                پست
+              </ToggleButton>
+              <ToggleButton value="video" sx={{ px: 2, fontSize: 12 }}>
+                ویدیو
+              </ToggleButton>
+            </ToggleButtonGroup>
             <ToggleButtonGroup exclusive size="small" value={settings.mode} onChange={(_, value: CreatorMode | null) => value && switchMode(value)}>
               <ToggleButton value="light" sx={{ px: 2, fontSize: 12 }}>
                 لایت
@@ -338,9 +545,11 @@ export default function CreatorPage() {
                 دارک
               </ToggleButton>
             </ToggleButtonGroup>
-            <Button size="small" variant="contained" startIcon={<DownloadRoundedIcon />} onClick={download}>
-              خروجی PNG
-            </Button>
+            {editor === 'post' ? (
+              <Button size="small" variant="contained" startIcon={<DownloadRoundedIcon />} onClick={download}>
+                خروجی PNG
+              </Button>
+            ) : null}
           </Stack>
         </Stack>
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
@@ -353,6 +562,97 @@ export default function CreatorPage() {
 
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, lg: 5 }} sx={{ order: { xs: 2, lg: 1 } }}>
+          {editor === 'video' ? (
+            <Card sx={{ mb: 3 }}>
+              <CardHeader title="ویدیو" subheader="پس‌زمینهٔ خام را انتخاب کن، انیمیشن متن را بگذار و MP4 بگیر." />
+              <CardContent sx={{ pt: 0 }}>
+                <Stack spacing={2}>
+                  {videos.length === 0 ? (
+                    <Alert severity="info">
+                      هنوز ویدیویی دانلود نشده.{' '}
+                      <Box component="span" dir="ltr" sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        PEXELS_API_KEY
+                      </Box>{' '}
+                      را در{' '}
+                      <Box component="span" dir="ltr" sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        .env
+                      </Box>{' '}
+                      بگذار و{' '}
+                      <Box component="span" dir="ltr" sx={{ fontFamily: 'monospace', fontSize: 12 }}>
+                        npm run creator:videos
+                      </Box>{' '}
+                      را اجرا کن.
+                    </Alert>
+                  ) : null}
+
+                  <TextField select size="small" label="ویدیو" value={videoFile} onChange={(event) => setVideoFile(event.target.value)} disabled={!videos.length}>
+                    {videos.map((video) => (
+                      <MenuItem key={video.file} value={video.file}>
+                        {video.label} · {Math.round(video.duration)} ثانیه
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  {selectedVideo ? (
+                    <Typography variant="caption" color="text.secondary">
+                      {selectedVideo.title} · منبع: Pexels{selectedVideo.author ? ` · ${selectedVideo.author}` : ''}
+                    </Typography>
+                  ) : null}
+
+                  <TextField
+                    select
+                    size="small"
+                    label="انیمیشن متن"
+                    value={animation}
+                    onChange={(event) => setAnimation(event.target.value as TextAnimation)}
+                    helperText={selectedAnimation?.hint}
+                  >
+                    {TEXT_ANIMATIONS.map((item) => (
+                      <MenuItem key={item.id} value={item.id}>
+                        {item.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+
+                  <Stack spacing={1}>
+                    <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+                      <Typography sx={{ fontSize: 13, fontWeight: 600 }}>مدت ویدیو</Typography>
+                      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{clipSeconds} ثانیه</Typography>
+                    </Stack>
+                    <Slider size="small" min={4} max={15} step={1} value={clipSeconds} onChange={(_, value) => setClipSeconds(value as number)} />
+                  </Stack>
+
+                  <Stack spacing={1}>
+                    <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+                      <Typography sx={{ fontSize: 13, fontWeight: 600 }}>تیرگی روی ویدیو</Typography>
+                      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{Math.round(scrim * 100)}%</Typography>
+                    </Stack>
+                    <Slider size="small" min={0} max={0.7} step={0.05} value={scrim} onChange={(_, value) => setScrim(value as number)} />
+                  </Stack>
+
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                    <Button variant="outlined" startIcon={<RestartAltRoundedIcon />} onClick={replayVideo} disabled={!videoFile || exporting} sx={{ minHeight: 44 }}>
+                      پخش دوباره
+                    </Button>
+                    <Button
+                      variant="contained"
+                      startIcon={<MovieRoundedIcon />}
+                      onClick={() => void exportVideo()}
+                      disabled={!videoFile || exporting || !videoReady}
+                      sx={{ minHeight: 44 }}
+                    >
+                      {exporting ? 'در حال ضبط…' : 'خروجی MP4'}
+                    </Button>
+                  </Stack>
+
+                  {videoNote ? <Alert severity={videoNote.severity}>{videoNote.message}</Alert> : null}
+                  <Typography variant="caption" color="text.secondary">
+                    خروجی بدون صداست؛ موسیقی را در اینستاگرام اضافه کن. متن فعال همین حالاست؛ برای هوک، «کاور» را انتخاب کن.
+                  </Typography>
+                </Stack>
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader title="تنظیمات" subheader="تغییرها همان لحظه روی پیش‌نمایش اعمال می‌شود." />
             <CardContent sx={{ pt: 0 }}>
@@ -606,34 +906,38 @@ export default function CreatorPage() {
                   </Typography>
                 </Stack>
 
-                <Divider />
+                {editor === 'post' ? (
+                  <>
+                    <Divider />
 
-                <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                  <Button size="small" variant="outlined" startIcon={<UploadFileRoundedIcon />} onClick={() => fileRef.current?.click()}>
-                    تصویر پس‌زمینه
-                  </Button>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/*"
-                    hidden
-                    onChange={(event) => {
-                      const file = event.target.files?.[0]
-                      if (!file) return
-                      const reader = new FileReader()
-                      reader.onload = () => patch({ backgroundImage: String(reader.result) })
-                      reader.readAsDataURL(file)
-                    }}
-                  />
-                  <Button
-                    size="small"
-                    startIcon={<RestartAltRoundedIcon />}
-                    onClick={() => patch({ backgroundImage: BACKGROUNDS[settings.mode][settings.kind] })}
-                    disabled={!settings.backgroundImage}
-                  >
-                    حذف تصویر
-                  </Button>
-                </Stack>
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                      <Button size="small" variant="outlined" startIcon={<UploadFileRoundedIcon />} onClick={() => fileRef.current?.click()}>
+                        تصویر پس‌زمینه
+                      </Button>
+                      <input
+                        ref={fileRef}
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        onChange={(event) => {
+                          const file = event.target.files?.[0]
+                          if (!file) return
+                          const reader = new FileReader()
+                          reader.onload = () => patch({ backgroundImage: String(reader.result) })
+                          reader.readAsDataURL(file)
+                        }}
+                      />
+                      <Button
+                        size="small"
+                        startIcon={<RestartAltRoundedIcon />}
+                        onClick={() => patch({ backgroundImage: BACKGROUNDS[settings.mode][settings.kind] })}
+                        disabled={!settings.backgroundImage}
+                      >
+                        حذف تصویر
+                      </Button>
+                    </Stack>
+                  </>
+                ) : null}
 
                 <FormControlLabel
                   control={<Switch checked={settings.showSafeArea} onChange={(event) => patch({ showSafeArea: event.target.checked })} />}
@@ -712,11 +1016,23 @@ export default function CreatorPage() {
           sx={{ order: { xs: 1, lg: 2 }, alignSelf: { lg: 'start' }, position: { lg: 'sticky' }, top: { lg: 96 } }}
         >
           <Card>
-            <CardHeader title="پیش‌نمایش" subheader={`${theme.name} · ${settings.kind === 'cover' ? 'کاور' : 'متن تکست‌گرافی'}`} />
+            <CardHeader
+              title="پیش‌نمایش"
+              subheader={`${theme.name} · ${settings.kind === 'cover' ? 'کاور' : 'متن تکست‌گرافی'}${editor === 'video' ? ' · ویدیو' : ''}`}
+            />
             <CardContent sx={{ pt: 0, display: 'flex', justifyContent: 'center' }}>
+              <video
+                ref={videoRef}
+                src={videoFile ? `/creator/videos/${videoFile}` : undefined}
+                muted
+                loop
+                playsInline
+                style={{ position: 'fixed', width: 2, height: 2, opacity: 0, pointerEvents: 'none', left: -10, top: -10 }}
+              />
               <Box
                 sx={{
-                  width: CANVAS_WIDTH * previewScale,
+                  width: { xs: '100%', sm: CANVAS_WIDTH * previewScale },
+                  maxWidth: CANVAS_WIDTH * previewScale,
                   borderRadius: 2,
                   overflow: 'hidden',
                   lineHeight: 0,

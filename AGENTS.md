@@ -46,6 +46,7 @@ npm run dashboard:dev    # dashboard on localhost:3000
 npm run dashboard:build  # type-check + production build
 npm run dashboard:data   # rebuild the dashboard snapshot from data/exports
 npm run data:collect     # daily collection into data/runs/<date> (--full for all ranges)
+npm run creator:videos   # download the 30 creator backgrounds (PEXELS_API_KEY)
 npm run bot              # Telegram bot: skill buttons -> opencode run
 npm run direct:admin     # DM scan/send/inspect on the page profile
 ```

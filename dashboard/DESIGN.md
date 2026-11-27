@@ -74,6 +74,16 @@ One account (رز تکست), no switcher. Table: code, date, views, followers, s
 
 The reel-audio card prefills a reel link from `data/main-database/reels_database.json`. «ساخت کلیپ با یک کلیک» renders a clean frame (the guide is never baked in) and sends it with the link to `/api/clip`, which extracts the audio with yt-dlp and muxes it with the still frame through ffmpeg (1080×1920, H.264 + AAC, `-shortest`); «فقط صدا» returns the m4a alone. No Instagram session is needed for public reels; private ones fail with the yt-dlp error shown in the card.
 
+## Creator video mode
+
+The `پست / ویدیو` toggle on `/content/creator` switches the same 1080x1920 canvas to a video background. Video mode keeps the existing theme, hook/body, typography and safe area, and defaults to the cover (hook) when entered.
+
+- **Backgrounds:** 30 vertical nature clips listed in `public/creator/videos/manifest.json`; the whole videos folder is gitignored and filled by `npm run creator:videos` (`PEXELS_API_KEY`). The manifest keeps title, duration, dimensions, source URL and author.
+- **Animation:** 10 text entrance presets: محو از پایین، محو از بالا، بزرگ‌شدن آرام، کوچک‌شدن آرام، از محو به واضح، پرده از راست، پرده از پایین، ورود از راست، خط‌به‌خط، درخشش. The text layer is transparent; the preset moves or reveals that layer in 900ms. The motion is calm, no bounce; the video is a background and the hook is the focal point.
+- **Controls:** video select, animation select, clip length (4-15s), and a 0-70% dark scrim for text contrast. «پخش دوباره» restarts the video and the entrance.
+- **Preview:** the video frame is cover-cropped to 1080x1920; the text and the safe-area guide sit on top. The guide never enters the export.
+- **Export:** `canvas.captureStream(30)` into `MediaRecorder`, MP4 (H.264) when the browser supports it, WebM fallback. The file goes to the chosen output folder or downloads. No audio; music is added in Instagram.
+
 ## Settings
 
 `/settings/telegram` reads the bot catalog from `bot/skills.mjs` and the token state from `.env` through `/api/telegram` (the token value is never returned; it only calls Telegram `getMe` to prove the connection). It lists each skill with its label, summary, when-to-run line and steps, plus the `npm run bot` command. It also controls the bot process: start and stop through `/api/telegram/bot` (PID in `runtime/telegram-bot.json`, process log in `runtime/telegram-bot.log`) and a test message through `/api/telegram/test`. The status chip reads the process, not only the token.

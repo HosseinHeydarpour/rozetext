@@ -7,3 +7,4 @@ runtime/
 .DS_Store
 Thumbs.db
 data/*.tmp
+dashboard/public/creator/videos/

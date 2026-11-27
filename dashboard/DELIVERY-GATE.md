@@ -82,3 +82,12 @@ Measured in the running app and compared to the Figma node data (`1:4641` dashbo
 - Mobile PASS: 390 px, no horizontal overflow; the log panel is 310×220.
 - Dark scheme PASS: card, panel and log text keep contrast in the dark screenshot.
 - Telegram API was unreachable during this check (`UND_ERR_CONNECT_TIMEOUT`), so the bot's own OpenCode event stream was not exercised end to end; the dashboard side was tested with the same JSONL shape. A real command will populate it when the connection is back.
+
+## Creator video mode (2026-11-27)
+
+- Preview PASS: a temporary 1080x1920 MP4 was selected; the canvas drew it with the hook and the safe-area guide at the expected size.
+- Animations PASS: the select listed all 10 presets; «خط‌به‌خط» was selected and used in the preview and export.
+- MP4 export PASS: headless Chrome produced a 7.97 s H.264 file, 1080x1920, 7.7 MB; a frame at 3 s showed the text baked in and no safe-area guide.
+- Mobile PASS: 390 px, card 358 px, preview 310 px, no horizontal overflow; controls stack at full width.
+- Dark scheme PASS: the creator's dark theme rendered the card; light uses the same MUI card, field and slider tokens.
+- Stock clips not run: `PEXELS_API_KEY` is absent, so the manifest is empty and the page shows the setup empty state. `npm run creator:videos` fills 30 after the key is added.
