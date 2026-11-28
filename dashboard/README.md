@@ -44,7 +44,7 @@ Or double-click `rozetext.cmd` in the repo root: it starts the dashboard and ope
 - `../data/main-database/reels_database.json` is the analyzer store, shaped like the desktop app's file: `active_account` plus `accounts[name].items[reelCode]`. It is not generated; the analyzer edits it.
 - `../data/benchmark-accounts/benchmark_accounts.json` feeds `/content/benchmark` through `/api/benchmark`.
 - `../data/content-hunt/plans/<date>.json` feeds `/content/schedule` and `/content/creator` through `/api/schedule` and `/api/plans`.
-- `public/creator/videos/manifest.json` (local, the whole folder is gitignored) lists the 30 Pexels clips. `npm run creator:videos` downloads them through the API and needs `PEXELS_API_KEY`; new Pexels keys are paused, so the current route is `runtime/pexels-videos.json` plus `npm run creator:import`. Both keep title, duration, dimensions, source URL and author.
+- `public/creator/videos/manifest.json` (local, the whole folder is gitignored) lists the 48 Pexels clips: 30 nature backgrounds and 18 romantic stock clips (couple, walking, hands, dancing, candle, rain window, letter, tea). These are licensed stock, not Iranian film excerpts. `npm run creator:videos` downloads through the API and needs `PEXELS_API_KEY`; new Pexels keys are paused, so the current route is `runtime/pexels-videos.json` plus `npm run creator:import`. Both keep title, duration, dimensions, source URL and author.
 - `data/runs/<date>/` holds one folder per collection run. `scripts/sync-latest-run.mjs` copies the newest folder into `data/exports` (meta-suite, audience, insights, dashboard) and leaves anything the run did not include untouched.
 
 ### Where each number comes from
